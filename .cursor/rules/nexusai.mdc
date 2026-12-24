@@ -5,8 +5,8 @@ alwaysApply: true
 # NexusAI
 
 ## Current state
-Phase 2 (setup and auth) is written but has never been compiled or tested.
-Do not start Phase 3 until `mvn verify` passes in `backend/`.
+Phase 2 (auth) passes `mvn verify` (11 tests). Phase 3 has started with the ticket API, not yet tested.
+Do not start document upload until `mvn verify` passes with the ticket tests.
 
 ## Fixed decisions
 - Java 21, Maven, Spring Boot 4.1.x. Never downgrade to Boot 3 to make an error go away.

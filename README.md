@@ -1,6 +1,6 @@
 # NexusAI
 
-Enterprise knowledge and workflow copilot. **Status: Phase 2 (authentication). Not yet compiled or tested.**
+Enterprise knowledge and workflow copilot. **Status: Phase 2 (authentication) passes its tests. Phase 3 has started: the ticket API is written but not yet tested.**
 There is no document upload, RAG or AI feature yet.
 
 ## Run

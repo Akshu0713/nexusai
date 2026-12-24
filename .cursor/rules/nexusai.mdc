@@ -1,0 +1,29 @@
+---
+description: NexusAI project constraints
+alwaysApply: true
+---
+# NexusAI
+
+## Current state
+Phase 2 (setup and auth) is written but has never been compiled or tested.
+Do not start Phase 3 until `mvn verify` passes in `backend/`.
+
+## Fixed decisions
+- Java 21, Maven, Spring Boot 4.1.x. Never downgrade to Boot 3 to make an error go away.
+- Spring Boot 4 uses new starter and package names (for example spring-boot-starter-webmvc, Jackson 3 `tools.jackson`). Do not use Boot 3 examples from memory; check the real dependency.
+- Free and local only: PostgreSQL + pgvector, Ollama (`qwen2.5:3b`, `nomic-embed-text`, 768 dimensions). No paid APIs or cloud services.
+- Modular monolith, packages by feature. DTOs at the API, never entities.
+- Flyway owns the schema. After a migration has run, add a new one instead of editing it.
+
+## Security (never weaken these to fix a test)
+- New endpoints are private by default. User ID comes from the JWT, never from the request.
+- Document permissions are filtered inside the retrieval SQL, never in the prompt.
+- The model never touches the database. Ticket creation needs user confirmation through a REST call.
+- Never write secrets into code or commit `.env`.
+
+## How to work
+- Make one small change at a time, then run `mvn verify`.
+- Find the root cause from the full error. Do not delete, skip or loosen tests.
+- After each fix, explain the cause in a few plain sentences.
+- Never claim something works unless you ran it.
+- Ask before deleting files, database volumes or anything outside this project.

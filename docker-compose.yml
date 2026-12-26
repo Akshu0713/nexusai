@@ -21,6 +21,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      STORAGE_DIR: /data/documents
       DB_URL: jdbc:postgresql://db:5432/nexusai
       DB_USERNAME: nexusai
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
@@ -35,6 +36,9 @@ services:
       OLLAMA_EMBEDDING_DIMENSIONS: ${OLLAMA_EMBEDDING_DIMENSIONS:-768}
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      - documents:/data/documents
 
 volumes:
   pgdata:
+  documents:

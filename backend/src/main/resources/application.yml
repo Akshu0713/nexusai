@@ -16,8 +16,14 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
 
 app:
+  storage:
+    dir: ${STORAGE_DIR:${user.home}/.nexusai/documents}
   security:
     jwt:
       secret: ${JWT_SECRET}        # base64, at least 32 bytes. No default on purpose.

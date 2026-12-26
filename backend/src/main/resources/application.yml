@@ -6,6 +6,8 @@ spring:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         model: ${OLLAMA_CHAT_MODEL:qwen2.5:3b}
+        temperature: 0
+        num-ctx: 4096
       embedding:
         model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
   datasource:
@@ -29,6 +31,8 @@ spring:
       max-request-size: 21MB
 
 app:
+  chat:
+    min-score: ${CHAT_MIN_SCORE:0.6}
   storage:
     dir: ${STORAGE_DIR:${user.home}/.nexusai/documents}
   security:

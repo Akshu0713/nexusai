@@ -32,6 +32,14 @@ public class DocumentStorage {
         return key;
     }
 
+    public byte[] read(String key) {
+        try {
+            return Files.readAllBytes(root.resolve(key));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read the stored file", e);
+        }
+    }
+
     /** Best effort: a leftover file is unreachable through the API, so it must not fail the request. */
     public void delete(String key) {
         try {

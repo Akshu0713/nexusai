@@ -70,6 +70,12 @@ public class DocumentController {
         return documents.updateAccess(id, userId(jwt), isAdmin(jwt), request);
     }
 
+    @PostMapping("/documents/{id}/reindex")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    DocumentResponse reindex(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return documents.reindex(id, userId(jwt), isAdmin(jwt));
+    }
+
     @DeleteMapping("/documents/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {

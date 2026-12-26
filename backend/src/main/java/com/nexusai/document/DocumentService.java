@@ -109,6 +109,18 @@ public class DocumentService {
         });
     }
 
+    public DocumentResponse reindex(UUID id, UUID callerId, boolean admin) {
+        return tx.execute(status -> {
+            Document document = manageable(id, callerId, admin);
+            if (jobs.existsByDocumentIdAndStatusIn(id, Set.of("PENDING", "RUNNING"))) {
+                throw new ApiException(HttpStatus.CONFLICT, "This document is already being processed");
+            }
+            jobs.save(new IngestionJob(id, clock.instant()));
+            document.markPending();
+            return DocumentResponse.from(document);
+        });
+    }
+
     public void delete(UUID id, UUID callerId, boolean admin) {
         String key = tx.execute(status -> {
             Document document = manageable(id, callerId, admin);

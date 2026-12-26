@@ -86,6 +86,10 @@ public class Document {
     public DocumentStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
 
+    public void markPending() {
+        this.status = DocumentStatus.PENDING;
+    }
+
     public void changeAccess(Visibility newVisibility, Set<UUID> users) {
         this.visibility = newVisibility;
         sharedWith.clear();   // leaving SHARED must not keep old grants around

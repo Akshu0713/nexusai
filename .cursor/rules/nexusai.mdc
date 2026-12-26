@@ -5,8 +5,8 @@ alwaysApply: true
 # NexusAI
 
 ## Current state
-Phase 2 (auth) passes `mvn verify` (11 tests). The ticket API passes (15 tests in total). Document upload is written but not yet tested.
-Do not start ingestion until `mvn verify` passes with the document tests.
+Phase 2 (auth) passes `mvn verify` (11 tests). Tickets and document upload pass (20 tests). PDF indexing and search are written but not yet tested.
+Do not start chat until `mvn verify` passes and a real PDF can be searched.
 
 ## Fixed decisions
 - Java 21, Maven, Spring Boot 4.1.x. Never downgrade to Boot 3 to make an error go away.

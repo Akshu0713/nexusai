@@ -28,8 +28,14 @@ public class TicketService {
 
     @Transactional
     public TicketResponse create(UUID requesterId, CreateTicketRequest request) {
+        return createFromAction(requesterId, request, null);
+    }
+
+    @Transactional
+    public TicketResponse createFromAction(UUID requesterId, CreateTicketRequest request, UUID actionId) {
         Ticket ticket = new Ticket(requesterId, request.title().strip(), request.description().strip(),
                 request.priority(), clock.instant());
+        ticket.linkAction(actionId);
         return TicketResponse.from(tickets.saveAndFlush(ticket));
     }
 

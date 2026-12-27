@@ -1,5 +1,6 @@
 package com.nexusai.chat;
 
+import com.nexusai.action.TicketDraft;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -21,7 +22,8 @@ public final class ChatDtos {
     }
 
     /** grounded is false when nothing relevant was found and the model was not asked. */
-    public record AnswerResponse(String answer, boolean grounded, List<Citation> citations) {
+    public record AnswerResponse(String answer, boolean grounded, List<Citation> citations,
+                                 TicketDraft ticketDraft) {
     }
 
     public record MessageResponse(String role, String content, Instant createdAt, List<Citation> citations) {

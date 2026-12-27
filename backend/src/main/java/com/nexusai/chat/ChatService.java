@@ -1,5 +1,7 @@
 package com.nexusai.chat;
 
+import com.nexusai.action.ActionService;
+import com.nexusai.action.TicketDraft;
 import com.nexusai.ai.EmbeddingProperties;
 import com.nexusai.chat.ChatDtos.AnswerResponse;
 import com.nexusai.chat.ChatDtos.Citation;
@@ -13,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import org.slf4j.Logger;
@@ -42,6 +45,16 @@ public class ChatService {
 
     static final String NO_TEXT = "The model did not write an answer. The passages it found are listed as sources.";
 
+    static final String NO_DRAFT = "I could not draft a ticket. Describe the problem and ask me to raise a ticket.";
+
+    /**
+     * Fixed wording decides when the ticket tool is offered, not the model: a small model is
+     * unreliable at choosing between answering and acting.
+     */
+    private static final Pattern TICKET_REQUEST = Pattern.compile(
+            "(?i)^(?!\\s*(how|what|where|when|why|who)\\b).*?\\b(raise|create|open|log|file|submit)\\b.{0,60}?\\bticket\\b",
+            Pattern.DOTALL);
+
     private static final Pattern MARKER = Pattern.compile("\\[(\\d{1,2})]");
     private static final int TOP = 4;
     private static final int SNIPPET = 300;
@@ -53,12 +66,14 @@ public class ChatService {
     private final AnswerModel model;
     private final EmbeddingProperties embedding;
     private final ChatProperties properties;
+    private final TicketDrafter drafter;
+    private final ActionService actions;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public ChatService(ChatRepository chats, SearchRepository search, Embedder embedder, AnswerModel model,
                        EmbeddingProperties embedding, ChatProperties properties, TransactionTemplate tx,
-                       Clock clock) {
+                       Clock clock, TicketDrafter drafter, ActionService actions) {
         this.chats = chats;
         this.search = search;
         this.embedder = embedder;
@@ -67,6 +82,8 @@ public class ChatService {
         this.properties = properties;
         this.tx = tx;
         this.clock = clock;
+        this.drafter = drafter;
+        this.actions = actions;
     }
 
     public SessionResponse create(UUID userId) {
@@ -91,21 +108,16 @@ public class ChatService {
     public AnswerResponse ask(UUID sessionId, UUID userId, String question) {
         requireOwner(sessionId, userId);
         Instant askedAt = clock.instant();
-
-        List<Passage> passages;
-        String answer;
-        try {
-            passages = search.search(userId, embedder.embedQuery(question), embedding.model(), TOP).stream()
-                    .filter(p -> p.score() >= properties.minScore())
-                    .toList();
-            answer = passages.isEmpty() ? NO_ANSWER
-                    : requireWords(model.answer(INSTRUCTIONS, prompt(question, passages)).strip());
-        } catch (org.springframework.dao.DataAccessException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            log.warn("Local model call failed: {}", e.toString());
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "The local model is not available. Is Ollama running?");
+        if (TICKET_REQUEST.matcher(question).find()) {
+            return proposeTicket(sessionId, userId, question, askedAt);
         }
+
+        List<Passage> passages = callModel(() ->
+                search.search(userId, embedder.embedQuery(question), embedding.model(), TOP).stream()
+                        .filter(p -> p.score() >= properties.minScore())
+                        .toList());
+        String answer = passages.isEmpty() ? NO_ANSWER
+                : requireWords(callModel(() -> model.answer(INSTRUCTIONS, prompt(question, passages))).strip());
 
         boolean grounded = !passages.isEmpty() && !answer.contains(NO_ANSWER);
         List<Integer> used = grounded ? citedNumbers(answer, passages.size()) : List.of();
@@ -119,7 +131,38 @@ public class ChatService {
             }
             chats.touch(sessionId, question, clock.instant());
         });
-        return new AnswerResponse(answer, grounded, citations);
+        return new AnswerResponse(answer, grounded, citations, null);
+    }
+
+    /** Stores a draft only. ActionService creates the ticket if the user confirms. */
+    private AnswerResponse proposeTicket(UUID sessionId, UUID userId, String message, Instant askedAt) {
+        long start = System.nanoTime();
+        var content = callModel(() -> drafter.draft(message));
+        long millis = (System.nanoTime() - start) / 1_000_000;
+
+        return tx.execute(status -> {
+            TicketDraft draft = content.map(c -> actions.propose(sessionId, userId, c, millis)).orElse(null);
+            if (draft == null) {
+                actions.recordNoProposal(userId, millis);
+            }
+            String reply = draft == null ? NO_DRAFT
+                    : "I drafted a ticket: \"" + draft.title() + "\". It is not created until you confirm it.";
+            chats.addMessage(sessionId, "USER", message, askedAt);
+            chats.addMessage(sessionId, "ASSISTANT", reply, clock.instant());
+            chats.touch(sessionId, message, clock.instant());
+            return new AnswerResponse(reply, false, List.of(), draft);
+        });
+    }
+
+    private <T> T callModel(Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (org.springframework.dao.DataAccessException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            log.warn("Local model call failed: {}", e.toString());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "The local model is not available. Is Ollama running?");
+        }
     }
 
     /** A small model sometimes replies with only "[1]". Say so instead of showing that as an answer. */

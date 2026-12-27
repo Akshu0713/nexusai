@@ -24,6 +24,10 @@ public class Ticket {
     @Column(name = "requester_id", nullable = false, updatable = false)
     private UUID requesterId;
 
+    /** The confirmed AI draft this came from, if any. Unique, so one draft makes at most one ticket. */
+    @Column(name = "action_id", updatable = false)
+    private UUID actionId;
+
     @Column(nullable = false, length = 200)
     private String title;
 
@@ -64,6 +68,10 @@ public class Ticket {
     public TicketPriority getPriority() { return priority; }
     public long getVersion() { return version; }
     public Instant getCreatedAt() { return createdAt; }
+
+    void linkAction(UUID actionId) {
+        this.actionId = actionId;
+    }
 
     public void moveTo(TicketStatus next) {
         this.status = next;

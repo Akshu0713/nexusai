@@ -5,8 +5,8 @@ alwaysApply: true
 # NexusAI
 
 ## Current state
-Phase 2 (auth) passes `mvn verify` (11 tests). Tickets, upload and search pass (26 tests). Cited chat is written but not yet tested.
-Do not start AI ticket creation until `mvn verify` passes and a real question is answered.
+Phase 2 (auth) passes `mvn verify` (11 tests). Tickets, upload, search and cited chat pass (32 tests). Ticket drafting from chat is written but not yet tested.
+Do not start the React UI until `mvn verify` passes and the real model has drafted a ticket.
 
 ## Fixed decisions
 - Java 21, Maven, Spring Boot 4.1.x. Never downgrade to Boot 3 to make an error go away.

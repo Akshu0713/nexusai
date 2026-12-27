@@ -186,6 +186,21 @@ class ChatFlowIntegrationTest {
     }
 
     @Test
+    void aGreetingGetsAFixedReplyButAQuestionAfterHiIsStillSearched() throws Exception {
+        String user = employee().token();
+        indexed(user, "Travel claims need original receipts");
+        int before = MODEL_CALLS.get();
+
+        ask(user, session(user), "Hi, how are you?")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value(startsWith("Hi! I answer questions")))
+                .andExpect(jsonPath("$.citations").isEmpty());
+        assertThat(MODEL_CALLS.get()).isEqualTo(before);
+
+        ask(user, session(user), "Hi travel claims receipts").andExpect(jsonPath("$.grounded").value(true));
+    }
+
+    @Test
     void refusesWithoutCallingTheModelWhenNothingIsRelevant() throws Exception {
         String user = employee().token();
         indexed(user, "Travel claims need original receipts");

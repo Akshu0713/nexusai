@@ -1,6 +1,6 @@
 # NexusAI
 
-Enterprise knowledge and workflow copilot. **Status: Phase 2 (authentication) passes its tests. The ticket API passes its tests. Document upload passes its tests. PDF indexing and search pass their tests. Cited chat answers pass their tests. Ticket drafting from chat is written but not yet tested.**
+Enterprise knowledge and workflow copilot. **Status: Phase 2 (authentication) passes its tests. The ticket API passes its tests. Document upload passes its tests. PDF indexing and search pass their tests. Cited chat answers pass their tests. Ticket drafting from chat passes its tests. The React UI builds; it is not yet tested against the real backend.**
 There is no document upload, RAG or AI feature yet.
 
 ## Run
@@ -51,3 +51,15 @@ curl -i -b jar.txt -c jar.txt -X POST -H 'X-CSRF-Protection: 1' \
 - No rate limiting on login yet (V2).
 - Two browser tabs refreshing with the same token at once log the user out. The frontend must refresh once at a time.
 - Registration reveals whether an email is already registered.
+
+## Web UI
+
+Start the backend first, then:
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173.

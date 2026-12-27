@@ -5,7 +5,7 @@ alwaysApply: true
 # NexusAI
 
 ## Current state
-Phase 2 (auth) passes `mvn verify` (11 tests). Backend passes 39 tests, including ticket drafting. The React UI in frontend/ builds but is not yet tried
+Phase 2 (auth) passes `mvn verify` (11 tests). Source selection (chat/Sources) is new and untested. Backend passed 39 tests before it, including ticket drafting. The React UI in frontend/ builds but is not yet tried
 against the real backend. Do not start new features until it is.
 
 ## Fixed decisions

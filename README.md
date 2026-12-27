@@ -1,65 +1,75 @@
 # NexusAI
 
-Enterprise knowledge and workflow copilot. **Status: Phase 2 (authentication) passes its tests. The ticket API passes its tests. Document upload passes its tests. PDF indexing and search pass their tests. Cited chat answers pass their tests. Ticket drafting from chat passes its tests. The React UI builds; it is not yet tested against the real backend.**
-There is no document upload, RAG or AI feature yet.
+Ask questions about your company's PDF documents and raise IT tickets from the same chat.
+Everything runs on your own machine: no paid service, no API key, and documents are not sent to a cloud model.
+
+This is a portfolio project, not a production system.
+
+## What it does
+
+- Sign in as ADMIN or EMPLOYEE.
+- Upload PDFs. They are private by default; owners can share them and admins can publish them to everyone.
+- Ask a question. The answer comes from passages you are allowed to read, with file name and page to check.
+  If nothing relevant is found, it says so without asking the model.
+- Write "raise a ticket" with your problem. The model drafts a title and priority. Nothing is saved until you confirm.
+
+## How it works
+
+```
+React (Vite) ──/api──> Spring Boot ──> PostgreSQL + pgvector
+                            │
+                            └──> Ollama (qwen2.5:3b, nomic-embed-text)
+```
+
+- **Indexing:** a job table (`FOR UPDATE SKIP LOCKED`), PDFBox text extraction, overlapping chunks, embeddings.
+- **Permissions:** the access rule is inside the search SQL, so passages you may not read are never loaded.
+- **Safe actions:** the model's only tool records a suggestion. It cannot reach the database, and the ticket
+  description is the user's own message. Confirmation is checked for owner, expiry (15 minutes) and single use.
+
+Java 21, Spring Boot 4.1, Spring AI 2.0, Spring Security (JWT), Flyway, React 19, TypeScript, Docker Compose.
 
 ## Run
 
-Everything runs locally and needs no paid service or API key.
-Windows, PowerShell, from the project folder:
+Needs Docker Desktop, Node 22.12 or newer and [Ollama](https://ollama.com). Commands are for Windows PowerShell.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/check-env.ps1   # read-only check
-Copy-Item .env.example .env    # fill DB_PASSWORD, JWT_SECRET, ADMIN_PASSWORD
-# JWT_SECRET value:
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+
+Copy-Item .env.example .env    # then fill in DB_PASSWORD, JWT_SECRET, ADMIN_PASSWORD
+# This prints a value for JWT_SECRET:
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
-docker compose up --build
-```
 
-Ollama is not needed until Phase 4.
-
-- Swagger UI: http://localhost:8080/swagger-ui.html
-- Health: http://localhost:8080/actuator/health
-
-## Test
-
-Needs Java 21, Maven 3.9+ and a running Docker (tests start a real PostgreSQL with pgvector).
-
-```bash
-cd backend
-mvn verify
-```
-
-## Try it
-
-In Git Bash (PowerShell quoting differs):
-
-```bash
-curl -i -c jar.txt -H 'Content-Type: application/json' \
-  -d '{"email":"me@example.com","password":"a-long-password-1","fullName":"Me"}' \
-  http://localhost:8080/api/v1/auth/register
-
-curl -H "Authorization: Bearer <accessToken>" http://localhost:8080/api/v1/users/me
-
-curl -i -b jar.txt -c jar.txt -X POST -H 'X-CSRF-Protection: 1' \
-  http://localhost:8080/api/v1/auth/refresh
-```
-
-## Known limits
-
-- A disabled user keeps access until the access token expires (up to 15 minutes).
-- No rate limiting on login yet (V2).
-- Two browser tabs refreshing with the same token at once log the user out. The frontend must refresh once at a time.
-- Registration reveals whether an email is already registered.
-
-## Web UI
-
-Start the backend first, then:
-
-```sh
+docker compose up -d --build
 cd frontend
 npm ci
 npm run dev
 ```
 
-Open http://localhost:5173.
+Open http://localhost:5173 and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+The API is described at http://localhost:8080/swagger-ui.html.
+
+## Test
+
+Needs Java 21, Maven 3.9+ and a running Docker.
+
+```powershell
+cd backend
+mvn verify
+```
+
+Integration tests use a real PostgreSQL with pgvector and **fake models**. They check permissions, confirmation
+and citations, not the quality of answers.
+
+## Known limits
+
+- A 3B model can give a wrong answer, even with a source next to it. Check the page.
+- Sources are matched by the model's citation or by shared words. That is a pointer, not proof.
+- Each question stands alone: follow-ups such as "explain that more" do not work.
+- A ticket is only offered when the message asks for one ("raise / create / open a ticket").
+- A ticket draft's buttons are lost if you reload or switch chats.
+- Text PDFs only. Scanned pages are not read.
+- The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.
+- No screen yet for registration, sharing, ticket lists or admin tasks; use the API.
+- No login rate limiting. A disabled user keeps access for up to 15 minutes.
+- Registration reveals whether an email is already registered.

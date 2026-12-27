@@ -81,7 +81,7 @@ export default function Chat() {
               <p>{m.content}</p>
               {m.citations.length > 0 && (
                 <div className="sources">
-                  Passages used:
+                  Sources to check:
                   {m.citations.map((c) => (
                     <details key={c.number}>
                       <summary>[{c.number}] {c.title}, page {c.pageNumber}</summary>

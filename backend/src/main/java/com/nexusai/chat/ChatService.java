@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -57,7 +56,6 @@ public class ChatService {
 
     private static final Pattern MARKER = Pattern.compile("\\[(\\d{1,2})]");
     private static final int TOP = 4;
-    private static final int SNIPPET = 300;
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
     private final ChatRepository chats;
@@ -120,8 +118,11 @@ public class ChatService {
                 : requireWords(callModel(() -> model.answer(INSTRUCTIONS, prompt(question, passages))).strip());
 
         boolean grounded = !passages.isEmpty() && !answer.contains(NO_ANSWER);
-        List<Integer> used = grounded ? citedNumbers(answer, passages.size()) : List.of();
-        List<Citation> citations = used.stream().map(n -> citation(n, passages.get(n - 1))).toList();
+        // With no written answer there is nothing to match, so every passage is listed.
+        List<Integer> used = !grounded ? List.of()
+                : answer.equals(NO_TEXT) ? Sources.all(passages.size())
+                : Sources.numbers(answer, passages.stream().map(Passage::content).toList());
+        List<Citation> citations = used.stream().map(n -> citation(n, passages.get(n - 1), answer)).toList();
 
         tx.executeWithoutResult(status -> {
             chats.addMessage(sessionId, "USER", question, askedAt);
@@ -171,20 +172,6 @@ public class ChatService {
         return hasWords ? answer : NO_TEXT;
     }
 
-    /**
-     * Only numbers that match a real passage count. A small model often forgets to cite; then every
-     * passage it was given is listed, so the reader can still check the answer.
-     */
-    static List<Integer> citedNumbers(String answer, int passageCount) {
-        List<Integer> cited = MARKER.matcher(answer).results()
-                .map(m -> Integer.parseInt(m.group(1)))
-                .filter(n -> n >= 1 && n <= passageCount)
-                .distinct()
-                .sorted()
-                .toList();
-        return cited.isEmpty() ? IntStream.rangeClosed(1, passageCount).boxed().toList() : cited;
-    }
-
     private static String prompt(String question, List<Passage> passages) {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < passages.size(); i++) {
@@ -193,9 +180,8 @@ public class ChatService {
         return text.append("Question: ").append(question).append("\nAnswer in full sentences:").toString();
     }
 
-    private static Citation citation(int number, Passage p) {
-        String snippet = p.content().length() > SNIPPET ? p.content().substring(0, SNIPPET) : p.content();
-        return new Citation(number, p.documentId(), p.title(), p.pageNumber(), snippet);
+    private static Citation citation(int number, Passage p, String answer) {
+        return new Citation(number, p.documentId(), p.title(), p.pageNumber(), Sources.snippet(p.content(), answer));
     }
 
     private void requireOwner(UUID sessionId, UUID userId) {

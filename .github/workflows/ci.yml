@@ -22,3 +22,16 @@ jobs:
         working-directory: backend
       - name: Build image
         run: docker build -t nexusai-backend backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Type check and build
+        run: npm ci && npm run build
+        working-directory: frontend

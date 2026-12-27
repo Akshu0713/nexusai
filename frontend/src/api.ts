@@ -1,4 +1,4 @@
-export type User = { id: string; email: string; fullName: string; role: 'ADMIN' | 'EMPLOYEE' }
+export type User = { id: string; email: string; fullName: string; role: 'ADMIN' | 'EMPLOYEE'; enabled: boolean }
 export type Doc = {
   id: string; ownerId: string; title: string; visibility: 'PRIVATE' | 'SHARED' | 'ORG'
   status: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
@@ -10,7 +10,16 @@ export type Priority = 'LOW' | 'MEDIUM' | 'HIGH'
 export type TicketDraft = { actionId: string; title: string; description: string; priority: Priority }
 export type Message = { role: 'USER' | 'ASSISTANT'; content: string; citations: Citation[]; draft?: TicketDraft }
 export type Answer = { answer: string; citations: Citation[]; ticketDraft: TicketDraft | null }
-export type Ticket = { id: number }
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
+export type Ticket = {
+  id: number; title: string; description: string; status: TicketStatus; priority: Priority
+  version: number; createdAt: string
+}
+export type Stats = {
+  users: number; questions: number; answers: number; answeredWithoutModel: number
+  averageRetrievalMs: number | null; averageModelMs: number | null
+  documents: Record<string, number>; tickets: Record<string, number>; ticketDrafts: Record<string, number>
+}
 
 type TokenResponse = { accessToken: string; user: User }
 
@@ -24,17 +33,21 @@ async function problem(response: Response): Promise<Error> {
   return new Error((body?.detail ?? `Request failed (${response.status}). Is the backend running?`) + fields)
 }
 
-export async function login(email: string, password: string): Promise<User> {
-  const response = await fetch('/api/v1/auth/login', {
+async function signIn(path: string, body: object): Promise<User> {
+  const response = await fetch(`/api/v1/auth/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(body),
   })
   if (!response.ok) throw await problem(response)
   const session: TokenResponse = await response.json()
   token = session.accessToken
   return session.user
 }
+
+export const login = (email: string, password: string) => signIn('login', { email, password })
+export const register = (email: string, password: string, fullName: string) =>
+  signIn('register', { email, password, fullName })
 
 /** Uses the HttpOnly cookie. Calls are shared, because each refresh token works only once. */
 export function refresh(): Promise<User | null> {

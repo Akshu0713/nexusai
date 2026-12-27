@@ -66,12 +66,13 @@ public class ChatService {
     private final ChatProperties properties;
     private final TicketDrafter drafter;
     private final ActionService actions;
+    private final AiRequestLog requestLog;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public ChatService(ChatRepository chats, SearchRepository search, Embedder embedder, AnswerModel model,
                        EmbeddingProperties embedding, ChatProperties properties, TransactionTemplate tx,
-                       Clock clock, TicketDrafter drafter, ActionService actions) {
+                       Clock clock, TicketDrafter drafter, ActionService actions, AiRequestLog requestLog) {
         this.chats = chats;
         this.search = search;
         this.embedder = embedder;
@@ -82,6 +83,7 @@ public class ChatService {
         this.clock = clock;
         this.drafter = drafter;
         this.actions = actions;
+        this.requestLog = requestLog;
     }
 
     public SessionResponse create(UUID userId) {
@@ -110,12 +112,16 @@ public class ChatService {
             return proposeTicket(sessionId, userId, question, askedAt);
         }
 
+        long start = System.nanoTime();
         List<Passage> passages = callModel(() ->
                 search.search(userId, embedder.embedQuery(question), embedding.model(), TOP).stream()
                         .filter(p -> p.score() >= properties.minScore())
                         .toList());
+        long retrieved = System.nanoTime();
         String reply = passages.isEmpty() ? NO_ANSWER
                 : requireWords(callModel(() -> model.answer(INSTRUCTIONS, prompt(question, passages))).strip());
+        long retrievalMillis = (retrieved - start) / 1_000_000;
+        Long modelMillis = passages.isEmpty() ? null : (System.nanoTime() - retrieved) / 1_000_000;
         // The model sometimes adds a citation or other text to the refusal. Show the refusal alone.
         String answer = reply.contains(NO_ANSWER) ? NO_ANSWER : reply;
 
@@ -132,6 +138,7 @@ public class ChatService {
             for (Citation c : citations) {
                 chats.addCitation(messageId, passages.get(c.number() - 1).chunkId(), c);
             }
+            requestLog.record(messageId, retrievalMillis, modelMillis, clock.instant());
             chats.touch(sessionId, question, clock.instant());
         });
         return new AnswerResponse(answer, grounded, citations, null);

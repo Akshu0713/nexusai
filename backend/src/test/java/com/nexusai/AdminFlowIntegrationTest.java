@@ -1,0 +1,129 @@
+package com.nexusai;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.nexusai.ingestion.Embedder;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+@SpringBootTest(properties = {
+        "spring.datasource.password=unused-overridden-by-service-connection",
+        "app.security.jwt.secret=dGVzdC1vbmx5LXNlY3JldC10ZXN0LW9ubHktc2VjcmV0ISE=",
+        "app.security.cookie-secure=false",
+        "app.storage.dir=target/test-documents",
+        "app.admin.email=admin@example.com",
+        "app.admin.password=admin-password-123"
+})
+@AutoConfigureMockMvc
+@Import({TestContainersConfig.class, AdminFlowIntegrationTest.FakeModels.class})
+class AdminFlowIntegrationTest {
+
+    @TestConfiguration
+    static class FakeModels {
+        @Bean
+        @Primary
+        Embedder fakeEmbedder() {
+            return new Embedder() {
+                @Override
+                public List<float[]> embedDocuments(List<String> texts) {
+                    return texts.stream().map(this::embedQuery).toList();
+                }
+
+                @Override
+                public float[] embedQuery(String text) {
+                    float[] vector = new float[768];
+                    vector[0] = 1;
+                    return vector;
+                }
+            };
+        }
+    }
+
+    @Autowired MockMvc mvc;
+
+    private MvcResult register(String email) throws Exception {
+        String body = "{\"email\":\"%s\",\"password\":\"correct-horse-battery\",\"fullName\":\"T\"}".formatted(email);
+        return mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn();
+    }
+
+    private static String read(MvcResult result, String path) throws Exception {
+        return JsonPath.read(result.getResponse().getContentAsString(), path);
+    }
+
+    private MvcResult adminLogin() throws Exception {
+        return mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@example.com\",\"password\":\"admin-password-123\"}"))
+                .andExpect(status().isOk()).andReturn();
+    }
+
+    private static String newEmail() {
+        return "user-" + UUID.randomUUID() + "@example.com";
+    }
+
+    @Test
+    void onlyAnAdminSeesStats() throws Exception {
+        String employee = "Bearer " + read(register(newEmail()), "$.accessToken");
+
+        mvc.perform(get("/api/v1/admin/stats").header("Authorization", employee)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anAnswerIsCountedAndTimed() throws Exception {
+        String user = "Bearer " + read(register(newEmail()), "$.accessToken");
+        String session = read(mvc.perform(post("/api/v1/chat/sessions").header("Authorization", user))
+                .andReturn(), "$.id");
+        mvc.perform(post("/api/v1/chat/sessions/" + session + "/messages").header("Authorization", user)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"anything\"}"))
+                .andExpect(status().isOk());
+
+        String admin = "Bearer " + read(adminLogin(), "$.accessToken");
+        mvc.perform(get("/api/v1/admin/stats").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answers").value(1))
+                .andExpect(jsonPath("$.answeredWithoutModel").value(1))
+                .andExpect(jsonPath("$.averageRetrievalMs").isNumber());
+    }
+
+    @Test
+    void aDisabledUserCannotSignIn() throws Exception {
+        String email = newEmail();
+        String id = read(register(email), "$.user.id");
+        String admin = "Bearer " + read(adminLogin(), "$.accessToken");
+
+        mvc.perform(patch("/api/v1/admin/users/" + id).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false));
+
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"correct-horse-battery\"}".formatted(email)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anAdminCannotDisableThemselves() throws Exception {
+        MvcResult login = adminLogin();
+
+        mvc.perform(patch("/api/v1/admin/users/" + read(login, "$.user.id"))
+                        .header("Authorization", "Bearer " + read(login, "$.accessToken"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isBadRequest());
+    }
+}

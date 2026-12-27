@@ -1,39 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, message, type Doc, type Page, type User } from './api'
+import { api, type Doc, type Page, type User } from './api'
+import DocumentTable from './DocumentTable'
+import { useAction } from './useAction'
 
 export default function Documents({ user }: { user: User }) {
   const [docs, setDocs] = useState<Doc[]>([])
   const [shareWithAll, setShareWithAll] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
-  const admin = user.role === 'ADMIN'
 
-  const load = useCallback(
-    () => api<Page<Doc>>('/documents?size=50').then((page) => setDocs(page.items)).catch((e) => setError(message(e))),
-    [],
-  )
-  useEffect(() => { void load() }, [load])
+  const load = useCallback(() => api<Page<Doc>>('/documents?size=50').then((page) => setDocs(page.items)), [])
+  const { run, busy, error, refreshData } = useAction(load)
 
   // Poll only while something is still being processed.
   const processing = docs.some((d) => d.status === 'PENDING' || d.status === 'PROCESSING')
   useEffect(() => {
     if (!processing) return
-    const timer = setInterval(load, 3000)
+    const timer = setInterval(refreshData, 3000)
     return () => clearInterval(timer)
-  }, [processing, load])
-
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true)
-    setError('')
-    try {
-      await action()
-    } catch (e) {
-      setError(message(e))
-    }
-    await load()
-    setBusy(false)
-  }
+  }, [processing, refreshData])
 
   function upload(event: FormEvent) {
     event.preventDefault()
@@ -52,7 +36,7 @@ export default function Documents({ user }: { user: User }) {
     <main className="page">
       <form className="row" onSubmit={upload}>
         <input ref={file} type="file" accept="application/pdf" required />
-        {admin && (
+        {user.role === 'ADMIN' && (
           <label className="check">
             <input type="checkbox" checked={shareWithAll} onChange={(e) => setShareWithAll(e.target.checked)} />
             Visible to everyone
@@ -61,28 +45,9 @@ export default function Documents({ user }: { user: User }) {
         <button disabled={busy}>Upload PDF</button>
       </form>
       {error && <p className="error">{error}</p>}
-      {docs.length === 0 ? <p>No documents yet. Upload a PDF to ask questions about it.</p> : (
-        <table>
-          <thead><tr><th>Title</th><th>Access</th><th>Status</th><th /></tr></thead>
-          <tbody>
-            {docs.map((d) => (
-              <tr key={d.id}>
-                <td>{d.title}</td>
-                <td>{d.visibility}</td>
-                <td>{d.status}</td>
-                <td>
-                  {(admin || d.ownerId === user.id) && (
-                    <button disabled={busy}
-                      onClick={() => confirm(`Delete "${d.title}"?`) && void run(() => api(`/documents/${d.id}`, 'DELETE'))}>
-                      Delete
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      {docs.length === 0
+        ? <p>No documents yet. Upload a PDF to ask questions about it.</p>
+        : <DocumentTable docs={docs} user={user} busy={busy} run={run} />}
     </main>
   )
 }

@@ -35,6 +35,19 @@ export default function Chat() {
     setError('')
   }
 
+  async function remove() {
+    if (!current || !confirm('Delete this chat?')) return
+    setBusy(true)
+    try {
+      await api(`/chat/sessions/${current}`, 'DELETE')
+      startNew()
+      await loadSessions()
+    } catch (e) {
+      setError(message(e))
+    }
+    setBusy(false)
+  }
+
   async function ask(event: FormEvent) {
     event.preventDefault()
     const text = question.trim()
@@ -65,6 +78,7 @@ export default function Chat() {
     <div className="chat">
       <aside>
         <button disabled={busy} onClick={startNew}>+ New chat</button>
+        {current && <button disabled={busy} onClick={() => void remove()}>Delete this chat</button>}
         {sessions.map((s) => (
           <button key={s.id} disabled={busy} className={s.id === current ? 'active' : ''} onClick={() => void open(s.id)}>
             {s.title}

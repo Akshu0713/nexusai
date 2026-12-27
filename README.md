@@ -12,6 +12,8 @@ This is a portfolio project, not a production system.
 - Ask a question. The answer comes from passages you are allowed to read, with file name and page to check.
   If nothing relevant is found, it says so without asking the model.
 - Write "raise a ticket" with your problem. The model drafts a title and priority. Nothing is saved until you confirm.
+- Screens for registration, document sharing and tickets. Admins can move tickets along.
+- Admin screen: counts, average search and model time, enabling or disabling users, and all documents.
 
 ## How it works
 
@@ -70,6 +72,7 @@ and citations, not the quality of answers.
 - A ticket draft's buttons are lost if you reload or switch chats.
 - Text PDFs only. Scanned pages are not read.
 - The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.
-- No screen yet for registration, sharing, ticket lists or admin tasks; use the API.
+- Monitoring is timings and counts in the database, shown on the admin screen. There are no alerts or graphs.
+- The ticket list does not show who raised a ticket, and lists stop at 50 or 100 rows.
 - No login rate limiting. A disabled user keeps access for up to 15 minutes.
 - Registration reveals whether an email is already registered.

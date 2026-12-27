@@ -26,6 +26,22 @@ public class UserService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
+    /** A disabled user cannot sign in or refresh. An access token already issued lasts until it expires. */
+    @Transactional
+    public UserResponse setEnabled(UUID id, UUID callerId, boolean enabled) {
+        if (id.equals(callerId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "You cannot disable or enable yourself");
+        }
+        User user = users.findWithRoleById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
+        if (enabled) {
+            user.enable();
+        } else {
+            user.disable();
+        }
+        return UserResponse.from(user);
+    }
+
     public PageResponse<UserResponse> list(Pageable pageable) {
         // Sorting is allow-listed: a client must not sort by passwordHash or trigger a 500 with a bad name.
         if (pageable.getSort().stream().anyMatch(order -> !SORTABLE.contains(order.getProperty()))) {

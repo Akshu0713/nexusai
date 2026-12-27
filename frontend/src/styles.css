@@ -26,3 +26,6 @@ aside button { text-align: left; white-space: nowrap; overflow: hidden; text-ove
 .message p, .sources p { white-space: pre-wrap; }
 .sources { font-size: 0.85rem; padding-bottom: 0.6rem; color: #4a5266; }
 .draft { display: flex; flex-direction: column; gap: 0.6rem; border-top: 1px solid #dde0e6; padding: 0.7rem 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; }
+.cards div { background: #fff; border: 1px solid #dde0e6; border-radius: 8px; padding: 0.6rem 0.8rem; }
+.cards p { margin: 0.3rem 0 0; overflow-wrap: anywhere; }

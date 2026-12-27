@@ -81,6 +81,9 @@ class ChatFlowIntegrationTest {
                     throw new IllegalStateException("model down");
                 }
                 MODEL_CALLS.incrementAndGet();
+                if (prompt.contains("UNSURE")) {
+                    return "I could not find this in the documents you have access to. [1]";
+                }
                 if (prompt.contains("MARKERONLY")) {
                     return "[1]";
                 }
@@ -168,6 +171,18 @@ class ChatFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value(startsWith("The model did not write an answer")))
                 .andExpect(jsonPath("$.citations[0].number").value(1));
+    }
+
+    @Test
+    void theModelsRefusalIsShownWithoutACitation() throws Exception {
+        String user = employee().token();
+        indexed(user, "UNSURE");
+
+        ask(user, session(user), "UNSURE")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("I could not find this in the documents you have access to."))
+                .andExpect(jsonPath("$.grounded").value(false))
+                .andExpect(jsonPath("$.citations").isEmpty());
     }
 
     @Test

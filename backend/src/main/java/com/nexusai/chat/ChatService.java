@@ -114,10 +114,12 @@ public class ChatService {
                 search.search(userId, embedder.embedQuery(question), embedding.model(), TOP).stream()
                         .filter(p -> p.score() >= properties.minScore())
                         .toList());
-        String answer = passages.isEmpty() ? NO_ANSWER
+        String reply = passages.isEmpty() ? NO_ANSWER
                 : requireWords(callModel(() -> model.answer(INSTRUCTIONS, prompt(question, passages))).strip());
+        // The model sometimes adds a citation or other text to the refusal. Show the refusal alone.
+        String answer = reply.contains(NO_ANSWER) ? NO_ANSWER : reply;
 
-        boolean grounded = !passages.isEmpty() && !answer.contains(NO_ANSWER);
+        boolean grounded = !passages.isEmpty() && !answer.equals(NO_ANSWER);
         // With no written answer there is nothing to match, so every passage is listed.
         List<Integer> used = !grounded ? List.of()
                 : answer.equals(NO_TEXT) ? Sources.all(passages.size())

@@ -28,7 +28,8 @@ public class AdminRepository {
                 rs.getLong("users"),
                 grouped("select status, count(*) from documents group by status"),
                 grouped("select status, count(*) from support_tickets group by status"),
-                grouped("select outcome, count(*) from tool_execution_logs group by outcome"),
+                grouped("select outcome, count(*) from tool_execution_logs"
+                        + " where tool_name = 'proposeTicket' group by outcome"),
                 rs.getLong("questions"),
                 rs.getLong("answers"),
                 rs.getLong("without_model"),

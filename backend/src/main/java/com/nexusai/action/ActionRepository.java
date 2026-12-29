@@ -36,6 +36,14 @@ public class ActionRepository {
                 """, UUID.randomUUID(), userId, actionId, title, outcome, (int) durationMs, Timestamp.from(now));
     }
 
+    public void logLookup(UUID userId, long ticketId, String outcome, long durationMs, Instant now) {
+        jdbc.update("""
+                insert into tool_execution_logs
+                    (id, user_id, tool_name, arguments, outcome, duration_ms, created_at)
+                values (?, ?, 'getTicketStatus', jsonb_build_object('ticketId', ?::bigint), ?, ?, ?)
+                """, UUID.randomUUID(), userId, ticketId, outcome, (int) durationMs, Timestamp.from(now));
+    }
+
     public boolean isOwner(UUID actionId, UUID userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "select exists (select 1 from pending_actions where id = ? and user_id = ?)",

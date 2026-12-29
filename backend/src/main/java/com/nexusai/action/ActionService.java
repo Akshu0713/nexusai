@@ -40,6 +40,10 @@ public class ActionService {
         actions.log(userId, null, "", "NOT_CALLED", durationMs, clock.instant());
     }
 
+    public void recordLookup(UUID userId, long ticketId, String outcome, long durationMs) {
+        actions.logLookup(userId, ticketId, outcome, durationMs, clock.instant());
+    }
+
     /** edits replaces the drafted text when the user corrected it; null keeps the draft. */
     @Transactional
     public TicketResponse confirm(UUID actionId, UUID userId, CreateTicketRequest edits) {

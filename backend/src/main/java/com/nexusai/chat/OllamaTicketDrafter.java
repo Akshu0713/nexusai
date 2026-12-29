@@ -60,8 +60,10 @@ public class OllamaTicketDrafter implements TicketDrafter {
                 returnDirect = true)
         public String proposeTicket(@ToolParam(description = "The problem in under ten words") String title,
                                     @ToolParam(description = "LOW, MEDIUM or HIGH") String priority) {
-            this.title = title;
-            this.priority = priority;
+            if (this.title == null) {   // only the first call of an interaction counts
+                this.title = title;
+                this.priority = priority;
+            }
             return "drafted";
         }
     }

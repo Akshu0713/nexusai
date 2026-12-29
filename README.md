@@ -25,7 +25,9 @@ React (Vite) ──/api──> Spring Boot ──> PostgreSQL + pgvector
 
 - **Indexing:** a job table (`FOR UPDATE SKIP LOCKED`), PDFBox text extraction, overlapping chunks, embeddings.
 - **Permissions:** the access rule is inside the search SQL, so passages you may not read are never loaded.
-- **Safe actions:** the model's only tool records a suggestion. It cannot reach the database, and the ticket
+- **Ticket status:** ask "what is the status of ticket #1?". The model calls a tool with the number; the code
+  checks it matches what you typed, reads the ticket as you, and writes the reply.
+- **Safe actions:** the model's ticket tool only records a suggestion. It cannot reach the database, and the ticket
   description is the user's own message. Confirmation is checked for owner, expiry (15 minutes) and single use.
 
 Java 21, Spring Boot 4.1, Spring AI 2.0, Spring Security (JWT), Flyway, React 19, TypeScript, Docker Compose.
@@ -70,6 +72,7 @@ and citations, not the quality of answers.
 - Follow-ups are rewritten from your last three questions only, not from earlier answers, so "explain the second
   point" does not work. The rewrite can be wrong; the chat shows what was searched for.
 - A ticket is only offered when the message asks for one ("raise / create / open a ticket").
+- Ticket status needs the number in the message, and fails if the small model does not call the tool.
 - A ticket draft's buttons are lost if you reload or switch chats.
 - Text PDFs only. Scanned pages are not read.
 - The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.

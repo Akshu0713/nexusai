@@ -88,7 +88,7 @@ export default function Chat() {
       <main>
         <div className="messages">
           {messages.length === 0 && (
-            <p>Ask a question about your documents, or say “raise a ticket” and describe an IT problem.</p>
+            <p>Ask a question about your documents, say “raise a ticket” and describe an IT problem, or ask for the status of ticket #1.</p>
           )}
           {messages.map((m, i) => (
             <div key={`${current}-${i}`} className={`message ${m.role.toLowerCase()}`}>

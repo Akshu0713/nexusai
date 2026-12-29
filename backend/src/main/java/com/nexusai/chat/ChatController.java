@@ -48,7 +48,7 @@ public class ChatController {
     @PostMapping("/{id}/messages")
     AnswerResponse ask(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                        @Valid @RequestBody AskRequest request) {
-        return chat.ask(id, userId(jwt), request.question());
+        return chat.ask(id, userId(jwt), "ADMIN".equals(jwt.getClaimAsString("role")), request.question());
     }
 
     @DeleteMapping("/{id}")

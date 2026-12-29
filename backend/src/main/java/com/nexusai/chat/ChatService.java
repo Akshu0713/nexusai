@@ -11,11 +11,13 @@ import com.nexusai.common.error.ApiException;
 import com.nexusai.ingestion.Embedder;
 import com.nexusai.retrieval.Passage;
 import com.nexusai.retrieval.SearchRepository;
+import com.nexusai.ticket.TicketService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -45,7 +47,8 @@ public class ChatService {
             """.formatted(NO_ANSWER);
 
     static final String GREETING = "Hi! I answer questions from the documents you can access, and I can draft "
-            + "IT support tickets. Ask about a policy, or describe a problem and say \"raise a ticket\".";
+            + "IT support tickets. Ask about a policy, describe a problem and say \"raise a ticket\", "
+            + "or ask for the status of a ticket by its number.";
 
     /** Matches only when the whole message is small talk, so "Hi, how much leave do I get?" is still searched. */
     private static final Pattern SMALL_TALK = Pattern.compile(
@@ -75,6 +78,8 @@ public class ChatService {
     private final EmbeddingProperties embedding;
     private final ChatProperties properties;
     private final TicketDrafter drafter;
+    private final TicketStatusSelector statusSelector;
+    private final TicketService tickets;
     private final ActionService actions;
     private final AiRequestLog requestLog;
     private final TransactionTemplate tx;
@@ -82,7 +87,8 @@ public class ChatService {
 
     public ChatService(ChatRepository chats, SearchRepository search, Embedder embedder, AnswerModel model,
                        EmbeddingProperties embedding, ChatProperties properties, TransactionTemplate tx,
-                       Clock clock, TicketDrafter drafter, ActionService actions, AiRequestLog requestLog) {
+                       Clock clock, TicketDrafter drafter, ActionService actions, AiRequestLog requestLog,
+                       TicketStatusSelector statusSelector, TicketService tickets) {
         this.chats = chats;
         this.search = search;
         this.embedder = embedder;
@@ -92,6 +98,8 @@ public class ChatService {
         this.tx = tx;
         this.clock = clock;
         this.drafter = drafter;
+        this.statusSelector = statusSelector;
+        this.tickets = tickets;
         this.actions = actions;
         this.requestLog = requestLog;
     }
@@ -115,11 +123,16 @@ public class ChatService {
     }
 
     /** The model call is slow, so it happens before the transaction that saves the exchange. */
-    public AnswerResponse ask(UUID sessionId, UUID userId, String question) {
+    public AnswerResponse ask(UUID sessionId, UUID userId, boolean admin, String question) {
         requireOwner(sessionId, userId);
         Instant askedAt = clock.instant();
         if (TICKET_REQUEST.matcher(question).find()) {
             return proposeTicket(sessionId, userId, question, askedAt);
+        }
+
+        OptionalLong ticketNumber = TicketStatusRequest.ticketNumber(question);
+        if (ticketNumber.isPresent()) {
+            return ticketStatus(sessionId, userId, admin, question, ticketNumber.getAsLong(), askedAt);
         }
 
         if (SMALL_TALK.matcher(question).matches()) {
@@ -161,12 +174,49 @@ public class ChatService {
                 standalone.equals(question) ? null : standalone);
     }
 
+    /**
+     * The reply is fixed text filled from the database, so the model cannot misreport a status.
+     * The user and role come from the login, never from the model.
+     */
+    private AnswerResponse ticketStatus(UUID sessionId, UUID userId, boolean admin, String message,
+                                        long number, Instant askedAt) {
+        long start = System.nanoTime();
+        var argument = callModel(() -> statusSelector.ticketId(message));
+        String reply = "I could not look up that ticket. Check it on the Tickets screen.";
+        String outcome = argument.isEmpty() ? "NOT_CALLED" : "REJECTED";
+        if (argument.isPresent() && TicketStatusRequest.matches(argument.get(), number)) {
+            try {
+                var ticket = tickets.get(number, userId, admin);
+                reply = "Ticket #%d \"%s\" is %s with %s priority.".formatted(ticket.id(), ticket.title(),
+                        ticket.status().name().replace('_', ' '), ticket.priority().name());
+                outcome = "FOUND";
+            } catch (ApiException e) {
+                if (e.status() != HttpStatus.NOT_FOUND) {
+                    throw e;
+                }
+                // Same words whether it does not exist or belongs to someone else.
+                reply = "I could not find ticket #" + number + " among the tickets you can see.";
+                outcome = "NOT_FOUND";
+            }
+        }
+        actions.recordLookup(userId, number, outcome, (System.nanoTime() - start) / 1_000_000);
+
+        String answer = reply;
+        tx.executeWithoutResult(status -> {
+            chats.addMessage(sessionId, "USER", message, askedAt);
+            chats.addMessage(sessionId, "ASSISTANT", answer, clock.instant());
+            chats.touch(sessionId, message, clock.instant());
+        });
+        return new AnswerResponse(answer, false, List.of(), null, null);
+    }
+
     private String standalone(UUID sessionId, String question) {
         if (!FollowUp.needsContext(question)) {
             return question;
         }
         List<String> earlier = new ArrayList<>(chats.recentQuestions(sessionId, 10).stream()
-                .filter(past -> !SMALL_TALK.matcher(past).matches() && !TICKET_REQUEST.matcher(past).find())
+                .filter(past -> !SMALL_TALK.matcher(past).matches() && !TICKET_REQUEST.matcher(past).find()
+                        && TicketStatusRequest.ticketNumber(past).isEmpty())
                 .limit(FollowUp.HISTORY)
                 .toList());
         if (earlier.isEmpty()) {

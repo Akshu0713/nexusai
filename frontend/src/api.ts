@@ -8,8 +8,8 @@ export type ChatSession = { id: string; title: string }
 export type Citation = { number: number; documentId: string; title: string; pageNumber: number; snippet: string }
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH'
 export type TicketDraft = { actionId: string; title: string; description: string; priority: Priority }
-export type Message = { role: 'USER' | 'ASSISTANT'; content: string; citations: Citation[]; draft?: TicketDraft }
-export type Answer = { answer: string; citations: Citation[]; ticketDraft: TicketDraft | null }
+export type Message = { role: 'USER' | 'ASSISTANT'; content: string; citations: Citation[]; draft?: TicketDraft; searchedFor?: string }
+export type Answer = { answer: string; citations: Citation[]; ticketDraft: TicketDraft | null; searchedFor: string | null }
 export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
 export type Ticket = {
   id: number; title: string; description: string; status: TicketStatus; priority: Priority

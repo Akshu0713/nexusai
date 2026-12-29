@@ -67,7 +67,8 @@ and citations, not the quality of answers.
 
 - A 3B model can give a wrong answer, even with a source next to it. Check the page.
 - Sources are matched by the model's citation or by shared words. That is a pointer, not proof.
-- Each question stands alone: follow-ups such as "explain that more" do not work.
+- Follow-ups are rewritten from your last three questions only, not from earlier answers, so "explain the second
+  point" does not work. The rewrite can be wrong; the chat shows what was searched for.
 - A ticket is only offered when the message asks for one ("raise / create / open a ticket").
 - A ticket draft's buttons are lost if you reload or switch chats.
 - Text PDFs only. Scanned pages are not read.

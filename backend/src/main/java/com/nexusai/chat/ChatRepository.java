@@ -75,6 +75,14 @@ public class ChatRepository {
                 """, Timestamp.from(now), title, sessionId);
     }
 
+    /** The user's own messages, newest first. Answers are deliberately not returned. */
+    public List<String> recentQuestions(UUID sessionId, int limit) {
+        return jdbc.queryForList("""
+                select content from chat_messages
+                where session_id = ? and role = 'USER' order by created_at desc limit ?
+                """, String.class, sessionId, limit);
+    }
+
     /** Citations are re-checked on every read: losing access to a document also hides its snippets. */
     public List<MessageResponse> history(UUID sessionId, UUID userId) {
         Map<UUID, List<Citation>> citations = new HashMap<>();

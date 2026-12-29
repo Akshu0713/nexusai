@@ -13,6 +13,8 @@ import com.nexusai.retrieval.Passage;
 import com.nexusai.retrieval.SearchRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -24,8 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Answers one question from the documents the caller may read. Each question stands alone:
- * earlier messages are stored but not yet sent to the model.
+ * Answers one question from the documents the caller may read. A follow-up is first rewritten
+ * using the user's own earlier questions. Permissions are applied again on every search.
  */
 @Service
 public class ChatService {
@@ -124,14 +126,16 @@ public class ChatService {
             return greet(sessionId, question, askedAt);
         }
 
+        // What is searched and answered. The message is still stored exactly as typed.
+        String standalone = standalone(sessionId, question);
         long start = System.nanoTime();
         List<Passage> passages = callModel(() ->
-                search.search(userId, embedder.embedQuery(question), embedding.model(), TOP).stream()
+                search.search(userId, embedder.embedQuery(standalone), embedding.model(), TOP).stream()
                         .filter(p -> p.score() >= properties.minScore())
                         .toList());
         long retrieved = System.nanoTime();
         String reply = passages.isEmpty() ? NO_ANSWER
-                : requireWords(callModel(() -> model.answer(INSTRUCTIONS, prompt(question, passages))).strip());
+                : requireWords(callModel(() -> model.answer(INSTRUCTIONS, prompt(standalone, passages))).strip());
         long retrievalMillis = (retrieved - start) / 1_000_000;
         Long modelMillis = passages.isEmpty() ? null : (System.nanoTime() - retrieved) / 1_000_000;
         // The model sometimes adds a citation or other text to the refusal. Show the refusal alone.
@@ -153,7 +157,24 @@ public class ChatService {
             requestLog.record(messageId, retrievalMillis, modelMillis, clock.instant());
             chats.touch(sessionId, question, clock.instant());
         });
-        return new AnswerResponse(answer, grounded, citations, null);
+        return new AnswerResponse(answer, grounded, citations, null,
+                standalone.equals(question) ? null : standalone);
+    }
+
+    private String standalone(UUID sessionId, String question) {
+        if (!FollowUp.needsContext(question)) {
+            return question;
+        }
+        List<String> earlier = new ArrayList<>(chats.recentQuestions(sessionId, 10).stream()
+                .filter(past -> !SMALL_TALK.matcher(past).matches() && !TICKET_REQUEST.matcher(past).find())
+                .limit(FollowUp.HISTORY)
+                .toList());
+        if (earlier.isEmpty()) {
+            return question;
+        }
+        Collections.reverse(earlier);
+        String reply = callModel(() -> model.answer(FollowUp.INSTRUCTIONS, FollowUp.prompt(earlier, question)));
+        return FollowUp.clean(reply, question);
     }
 
     /** Fixed text: no search and no model, so nothing can be made up. */
@@ -163,7 +184,7 @@ public class ChatService {
             chats.addMessage(sessionId, "ASSISTANT", GREETING, clock.instant());
             chats.touch(sessionId, message, clock.instant());
         });
-        return new AnswerResponse(GREETING, false, List.of(), null);
+        return new AnswerResponse(GREETING, false, List.of(), null, null);
     }
 
     /** Stores a draft only. ActionService creates the ticket if the user confirms. */
@@ -182,7 +203,7 @@ public class ChatService {
             chats.addMessage(sessionId, "USER", message, askedAt);
             chats.addMessage(sessionId, "ASSISTANT", reply, clock.instant());
             chats.touch(sessionId, message, clock.instant());
-            return new AnswerResponse(reply, false, List.of(), draft);
+            return new AnswerResponse(reply, false, List.of(), draft, null);
         });
     }
 

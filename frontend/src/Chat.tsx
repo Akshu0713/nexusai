@@ -63,7 +63,7 @@ export default function Chat() {
       const answer = await api<Answer>(`/chat/sessions/${id}/messages`, 'POST', { question: text })
       setMessages((all) => [...all, {
         role: 'ASSISTANT', content: answer.answer, citations: answer.citations,
-        draft: answer.ticketDraft ?? undefined,
+        draft: answer.ticketDraft ?? undefined, searchedFor: answer.searchedFor ?? undefined,
       }])
       await loadSessions()
     } catch (e) {
@@ -93,6 +93,7 @@ export default function Chat() {
           {messages.map((m, i) => (
             <div key={`${current}-${i}`} className={`message ${m.role.toLowerCase()}`}>
               <p>{m.content}</p>
+              {m.searchedFor && <p><small>Searched for: {m.searchedFor}</small></p>}
               {m.citations.length > 0 && (
                 <div className="sources">
                   Sources to check:

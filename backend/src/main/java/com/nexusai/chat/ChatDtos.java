@@ -21,9 +21,12 @@ public final class ChatDtos {
     public record Citation(int number, UUID documentId, String title, int pageNumber, String snippet) {
     }
 
-    /** grounded is false when nothing relevant was found and the model was not asked. */
+    /**
+     * grounded is false when the answer is not based on any passage.
+     * searchedFor is the rewritten follow-up, or null when the question was used as typed.
+     */
     public record AnswerResponse(String answer, boolean grounded, List<Citation> citations,
-                                 TicketDraft ticketDraft) {
+                                 TicketDraft ticketDraft, String searchedFor) {
     }
 
     public record MessageResponse(String role, String content, Instant createdAt, List<Citation> citations) {

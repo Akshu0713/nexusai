@@ -1,6 +1,7 @@
 package com.nexusai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -17,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -49,6 +51,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class ChatFlowIntegrationTest {
 
     static final AtomicInteger MODEL_CALLS = new AtomicInteger();
+    static final List<String> REWRITES = new CopyOnWriteArrayList<>();
 
     @TestConfiguration
     static class FakeModels {
@@ -77,6 +80,11 @@ class ChatFlowIntegrationTest {
         @Primary
         AnswerModel fakeAnswerModel() {
             return (instructions, prompt) -> {
+                if (instructions.startsWith("Rewrite the last question")) {
+                    REWRITES.add(prompt);
+                    // A canned rewrite: the test checks the wiring, not the model.
+                    return "parking permits renew";
+                }
                 if (prompt.contains("EXPLODE")) {
                     throw new IllegalStateException("model down");
                 }
@@ -211,6 +219,68 @@ class ChatFlowIntegrationTest {
                 .andExpect(jsonPath("$.grounded").value(false))
                 .andExpect(jsonPath("$.citations").isEmpty());
         assertThat(MODEL_CALLS.get()).isEqualTo(before);
+    }
+
+    @Test
+    void aFollowUpIsSearchedWithContextButStoredAsTyped() throws Exception {
+        String user = employee().token();
+        indexed(user, "Parking permits renew every January");
+        String session = session(user);
+        ask(user, session, "parking permits renew").andExpect(jsonPath("$.searchedFor").value(nullValue()));
+
+        ask(user, session, "what about it")
+                .andExpect(jsonPath("$.grounded").value(true))
+                .andExpect(jsonPath("$.searchedFor").value("parking permits renew"));
+
+        history(user, session).andExpect(jsonPath("$[2].content").value("what about it"));
+        assertThat(REWRITES.getLast()).contains("- parking permits renew")
+                .doesNotContain("Original receipts are needed");
+    }
+
+    @Test
+    void aClearNewQuestionIsNotRewritten() throws Exception {
+        String user = employee().token();
+        indexed(user, "Parking permits renew every January");
+        String session = session(user);
+        ask(user, session, "parking permits renew");
+        int before = REWRITES.size();
+
+        ask(user, session, "maternity holiday allowance for new employees")
+                .andExpect(jsonPath("$.searchedFor").value(nullValue()))
+                .andExpect(jsonPath("$.grounded").value(false));
+
+        assertThat(REWRITES).hasSize(before);
+    }
+
+    @Test
+    void aFollowUpWithNothingBeforeItIsNotRewritten() throws Exception {
+        String user = employee().token();
+        indexed(user, "Parking permits renew every January");
+        int before = REWRITES.size();
+
+        ask(user, session(user), "what about it").andExpect(jsonPath("$.grounded").value(false));
+
+        assertThat(REWRITES).hasSize(before);
+    }
+
+    @Test
+    void aFollowUpCannotReachADocumentAfterAccessIsRemoved() throws Exception {
+        String owner = employee().token();
+        Account colleague = employee();
+        String document = indexed(owner, "Parking permits renew every January");
+        String path = "/api/v1/documents/" + document + "/permissions";
+        mvc.perform(put(path).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"visibility\":\"SHARED\",\"userEmails\":[\"%s\"]}".formatted(colleague.email())))
+                .andExpect(status().isOk());
+        String session = session(colleague.token());
+        ask(colleague.token(), session, "parking permits renew").andExpect(jsonPath("$.grounded").value(true));
+
+        mvc.perform(put(path).header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"visibility\":\"PRIVATE\"}")).andExpect(status().isOk());
+
+        ask(colleague.token(), session, "what about it")
+                .andExpect(jsonPath("$.grounded").value(false))
+                .andExpect(jsonPath("$.citations").isEmpty());
     }
 
     @Test

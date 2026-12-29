@@ -32,6 +32,6 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Type check and build
-        run: npm ci && npm run build
+      - name: Test, type check and build
+        run: npm ci && npm test && npm run build
         working-directory: frontend

@@ -62,6 +62,15 @@ cd backend
 mvn verify
 ```
 
+The screens have their own tests (Vitest and React Testing Library). They fake the backend, so they need
+neither Java nor Ollama.
+
+```powershell
+cd frontend
+npm ci
+npm test
+```
+
 Integration tests use a real PostgreSQL with pgvector and **fake models**. They check permissions, confirmation
 and citations, not the quality of answers.
 

@@ -24,7 +24,8 @@ flowchart TB
     chat -->|document question| search
     chat -->|status request| tickets
     chat -->|rewrite, answer, embed, pick tool| ollama
-    chat -->|store messages and drafts| db
+    chat -->|store messages| db
+    chat -->|store drafts, log status lookups| actions
     actions -->|only after the user confirms| tickets
     actions --> db
     tickets --> db

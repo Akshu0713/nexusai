@@ -1,3 +1,5 @@
 app:
   ingestion:
     enabled: false
+  security:
+    registration-enabled: true   # most tests create their users by registering

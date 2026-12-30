@@ -1,0 +1,138 @@
+erDiagram
+    roles ||--o{ users : "role_id"
+    users ||--o{ refresh_tokens : "user_id"
+    users ||--o{ documents : "owner_id"
+    documents ||--o{ document_permissions : "document_id"
+    users ||--o{ document_permissions : "user_id"
+    documents ||--o{ ingestion_jobs : "document_id"
+    documents ||--o{ document_chunks : "document_id"
+    users ||--o{ chat_sessions : "user_id"
+    chat_sessions ||--o{ chat_messages : "session_id"
+    chat_messages ||--o{ message_citations : "message_id"
+    document_chunks |o--o{ message_citations : "chunk_id"
+    documents |o--o{ message_citations : "document_id"
+    chat_sessions ||--o{ pending_actions : "session_id"
+    users ||--o{ pending_actions : "user_id"
+    users ||--o{ support_tickets : "requester_id"
+    users |o--o{ support_tickets : "assignee_id"
+    pending_actions |o--o| support_tickets : "action_id"
+    users ||--o{ tool_execution_logs : "user_id"
+    pending_actions |o--o{ tool_execution_logs : "action_id"
+    chat_messages |o--o{ ai_request_logs : "message_id"
+    roles {
+        smallint id PK
+        varchar name UK
+    }
+    users {
+        uuid id PK
+        smallint role_id FK
+        varchar email
+        varchar password_hash
+        varchar full_name
+        boolean enabled
+        timestamptz created_at
+    }
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        varchar token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    documents {
+        uuid id PK
+        uuid owner_id FK
+        varchar title
+        varchar storage_key
+        varchar sha256
+        bigint size_bytes
+        varchar category
+        varchar visibility
+        varchar status
+        timestamptz created_at
+    }
+    document_permissions {
+        uuid document_id PK, FK
+        uuid user_id PK, FK
+    }
+    ingestion_jobs {
+        uuid id PK
+        uuid document_id FK
+        varchar status
+        int attempts
+        timestamptz locked_at
+        text last_error
+        timestamptz created_at
+    }
+    document_chunks {
+        uuid id PK
+        uuid document_id FK
+        int chunk_index
+        int page_number
+        text content
+        vector_768 embedding
+        varchar embedding_model
+    }
+    chat_sessions {
+        uuid id PK
+        uuid user_id FK
+        varchar title
+        timestamptz updated_at
+    }
+    chat_messages {
+        uuid id PK
+        uuid session_id FK
+        varchar role
+        text content
+        timestamptz created_at
+    }
+    message_citations {
+        uuid id PK
+        uuid message_id FK
+        uuid chunk_id FK
+        uuid document_id FK
+        int page_number
+        text snippet
+        int number
+    }
+    pending_actions {
+        uuid id PK
+        uuid session_id FK
+        uuid user_id FK
+        varchar action_type
+        jsonb payload
+        varchar status
+        timestamptz expires_at
+    }
+    support_tickets {
+        bigint id PK
+        uuid requester_id FK
+        uuid assignee_id FK
+        uuid action_id FK, UK
+        varchar title
+        text description
+        varchar status
+        varchar priority
+        bigint version
+        timestamptz created_at
+    }
+    tool_execution_logs {
+        uuid id PK
+        uuid user_id FK
+        uuid action_id FK
+        varchar tool_name
+        jsonb arguments
+        varchar outcome
+        int duration_ms
+        timestamptz created_at
+    }
+    ai_request_logs {
+        uuid id PK
+        uuid message_id FK
+        varchar model
+        int retrieval_ms
+        int llm_ms
+        int prompt_tokens
+        int completion_tokens
+        timestamptz created_at
+    }

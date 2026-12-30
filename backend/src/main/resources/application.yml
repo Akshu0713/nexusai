@@ -42,6 +42,8 @@ app:
       access-token-ttl: 15m
       refresh-token-ttl: 7d
     cookie-secure: ${COOKIE_SECURE:true}
+    # Off by default: anyone who registers can read documents shared with everyone.
+    registration-enabled: ${REGISTRATION_ENABLED:false}
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

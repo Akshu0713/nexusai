@@ -45,6 +45,12 @@ async function signIn(path: string, body: object): Promise<User> {
   return session.user
 }
 
+/** Hidden when the answer cannot be had: the server refuses registration anyway. */
+export const registrationOpen = (): Promise<boolean> =>
+  fetch('/api/v1/auth/config')
+    .then(async (response) => response.ok && (await response.json()).registrationEnabled === true)
+    .catch(() => false)
+
 export const login = (email: string, password: string) => signIn('login', { email, password })
 export const register = (email: string, password: string, fullName: string) =>
   signIn('register', { email, password, fullName })

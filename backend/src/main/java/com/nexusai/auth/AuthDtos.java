@@ -28,4 +28,7 @@ public final class AuthDtos {
     /** Service result: the raw refresh token goes into a cookie, never into the JSON body. */
     public record Session(TokenResponse body, String refreshToken) {
     }
+
+    public record AuthConfig(boolean registrationEnabled) {
+    }
 }

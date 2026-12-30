@@ -12,7 +12,7 @@ This is a portfolio project, not a production system.
 - Ask a question. The answer comes from passages you are allowed to read, with file name and page to check.
   If nothing relevant is found, it says so without asking the model.
 - Write "raise a ticket" with your problem. The model drafts a title and priority. Nothing is saved until you confirm.
-- Screens for registration, document sharing and tickets. Admins can move tickets along.
+- Screens for registration (off by default), document sharing and tickets. Admins can move tickets along.
 - Admin screen: counts, average search and model time, enabling or disabling users, and all documents.
 
 ## How it works
@@ -41,6 +41,7 @@ ollama pull qwen2.5:3b
 ollama pull nomic-embed-text
 
 Copy-Item .env.example .env    # then fill in DB_PASSWORD, JWT_SECRET, ADMIN_PASSWORD
+# For a demo with more than one user, also set REGISTRATION_ENABLED=true
 # This prints a value for JWT_SECRET:
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 
@@ -52,6 +53,8 @@ npm run dev
 
 Open http://localhost:5173 and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 The API is described at http://localhost:8080/swagger-ui.html.
+
+Design: [architecture](docs/architecture.md) and [database](docs/database-design.md).
 
 ## Test
 
@@ -90,7 +93,8 @@ and citations, not the quality of answers.
 - Sign-in is limited to 5 attempts per 15 minutes for each email and address. The count is held in memory, and
   behind a proxy every user shares one address, so someone could lock another user's email out.
 - A disabled user keeps access for up to 15 minutes, until the access token expires.
-- Anyone can register, and every registered user can read documents marked visible to everyone.
+- Registration is off by default, and there is no admin screen for creating accounts yet. To add users, set
+  `REGISTRATION_ENABLED=true`, let them register, then turn it off again.
 - An admin can change sharing on any document, including to give themselves access. This is not audited.
 - A document shared with you is used to answer your questions. Text in it can mislead an answer, though it cannot
   start an action.

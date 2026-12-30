@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { login, message, register, type User } from './api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { login, message, register, registrationOpen, type User } from './api'
 
 export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [creating, setCreating] = useState(false)
@@ -8,6 +8,9 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [canRegister, setCanRegister] = useState(false)
+
+  useEffect(() => { void registrationOpen().then(setCanRegister) }, [])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -34,9 +37,11 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
       </label>
       {error && <p className="error">{error}</p>}
       <button disabled={busy}>{creating ? 'Create account' : 'Sign in'}</button>
-      <button type="button" disabled={busy} onClick={() => { setCreating(!creating); setError('') }}>
-        {creating ? 'I already have an account' : 'Create an account'}
-      </button>
+      {canRegister && (
+        <button type="button" disabled={busy} onClick={() => { setCreating(!creating); setError('') }}>
+          {creating ? 'I already have an account' : 'Create an account'}
+        </button>
+      )}
     </form>
   )
 }

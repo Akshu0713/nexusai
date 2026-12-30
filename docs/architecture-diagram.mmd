@@ -1,0 +1,36 @@
+flowchart TB
+    browser["React app (Vite dev server)<br/>access token in memory,<br/>refresh token in HttpOnly cookie"]
+
+    subgraph backend["Spring Boot backend"]
+        security["Spring Security<br/>JWT check, role check, deny by default"]
+        controllers["REST controllers /api/v1"]
+        chat["ChatService<br/>fixed rules choose one path"]
+        docs["DocumentService"]
+        actions["ActionService<br/>confirm or cancel a draft"]
+        tickets["TicketService<br/>ownership and status rules"]
+        worker["IngestionWorker<br/>scheduled, one job at a time"]
+        search["SearchRepository<br/>permission rule inside the SQL"]
+    end
+
+    db[("PostgreSQL + pgvector")]
+    files[("PDF files on disk")]
+    ollama["Ollama (local)<br/>qwen2.5:3b, nomic-embed-text"]
+
+    browser -->|HTTP + JSON| security --> controllers
+    controllers --> chat
+    controllers --> docs
+    controllers --> actions
+    controllers --> tickets
+    chat -->|document question| search
+    chat -->|status request| tickets
+    chat -->|rewrite, answer, embed, pick tool| ollama
+    chat -->|store messages and drafts| db
+    actions -->|only after the user confirms| tickets
+    actions --> db
+    tickets --> db
+    search --> db
+    docs -->|document row and queued job| db
+    docs -->|save upload| files
+    worker -->|claim job: SKIP LOCKED| db
+    worker -->|read PDF| files
+    worker -->|embed passages| ollama

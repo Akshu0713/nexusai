@@ -87,5 +87,11 @@ and citations, not the quality of answers.
 - The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.
 - Monitoring is timings and counts in the database, shown on the admin screen. There are no alerts or graphs.
 - The ticket list does not show who raised a ticket, and lists stop at 50 or 100 rows.
-- No login rate limiting. A disabled user keeps access for up to 15 minutes.
+- Sign-in is limited to 5 attempts per 15 minutes for each email and address. The count is held in memory, and
+  behind a proxy every user shares one address, so someone could lock another user's email out.
+- A disabled user keeps access for up to 15 minutes, until the access token expires.
+- Anyone can register, and every registered user can read documents marked visible to everyone.
+- An admin can change sharing on any document, including to give themselves access. This is not audited.
+- A document shared with you is used to answer your questions. Text in it can mislead an answer, though it cannot
+  start an action.
 - Registration reveals whether an email is already registered.

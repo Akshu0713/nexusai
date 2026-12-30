@@ -1,5 +1,7 @@
 package com.nexusai.auth;
 
+import com.nexusai.common.error.ApiException;
+import jakarta.servlet.http.HttpServletRequest;
 import com.nexusai.auth.AuthDtos.LoginRequest;
 import com.nexusai.auth.AuthDtos.RegisterRequest;
 import com.nexusai.auth.AuthDtos.Session;
@@ -29,7 +31,10 @@ public class AuthController {
     private final AuthService authService;
     private final SecurityProperties properties;
 
-    public AuthController(AuthService authService, SecurityProperties properties) {
+    private final LoginThrottle throttle;
+
+    public AuthController(AuthService authService, SecurityProperties properties, LoginThrottle throttle) {
+        this.throttle = throttle;
         this.authService = authService;
         this.properties = properties;
     }
@@ -40,8 +45,14 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        return respond(HttpStatus.OK, authService.login(request));
+    ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        String key = LoginThrottle.key(request.email(), http.getRemoteAddr());
+        if (!throttle.tryAcquire(key)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "Too many sign-in attempts. Try again in 15 minutes.");
+        }
+        Session session = authService.login(request);
+        throttle.succeeded(key);
+        return respond(HttpStatus.OK, session);
     }
 
     @PostMapping("/refresh")

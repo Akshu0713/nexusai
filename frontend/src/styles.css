@@ -105,14 +105,22 @@ small { color: var(--muted); font-size: 0.8rem; }
 /* Documents, tickets, admin */
 .page { flex: 1; min-width: 0; padding: 1.5rem; overflow: auto; }
 .page > * { max-width: 62rem; margin-inline: auto; }
-table { width: 100%; border-collapse: collapse; margin-top: 1rem; background: var(--surface); }
-th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
-th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
 .check { flex-direction: row; align-items: center; }
 .draft { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.7rem; padding: 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; }
-.cards div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.9rem; }
-.cards p { margin: 0.3rem 0 0; overflow-wrap: anywhere; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.8rem; margin-bottom: 0.8rem; }
+.stats .stat { width: 100%; }
+.stat { padding: 0.9rem 1rem; }
+.stat h2 { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.figure { margin: 0.2rem 0 0.6rem; font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat ul { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
+.stat li { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.6rem; margin-top: 0.45rem; }
+.bar { grid-column: 1 / -1; height: 0.4rem; border-radius: 999px; background: var(--raised); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); }
+.value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.stat dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem; margin: 0.6rem 0 0; }
+.stat dt { font-size: 0.8rem; color: var(--muted); }
+.stat dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+h2.section { font-size: 1.15rem; margin-block: 1.8rem 0.7rem; }
 
 /* Tickets */
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
@@ -181,7 +189,6 @@ dialog h2 { margin: 0 0 0.8rem; font-size: 1.1rem; overflow-wrap: anywhere; }
   .chat main { min-height: 0; }
   .empty { padding-top: 4vh; }
   .page { padding: 0.8rem; min-height: 0; }
-  table { display: block; overflow-x: auto; }
   .tickets li { flex-wrap: wrap; }
   .tickets .body { flex-basis: calc(100% - 3.5rem); }
   .side { flex-basis: 100%; flex-direction: row; justify-content: space-between; align-items: center; }

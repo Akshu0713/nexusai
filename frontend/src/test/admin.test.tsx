@@ -24,6 +24,8 @@ test('an admin can disable another user but not themselves', async () => {
   render(<Admin user={admin} />)
 
   await userEvent.click(await screen.findByRole('button', { name: 'Disable' }))
+  expect(api.sent('PATCH', '/admin/users/u1')).toHaveLength(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Disable account' }))
 
   expect(screen.getAllByRole('button', { name: /Disable|Enable/ })).toHaveLength(1)
   expect(screen.getByText('You')).toBeInTheDocument()

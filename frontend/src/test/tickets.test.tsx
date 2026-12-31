@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import DraftCard from '../DraftCard'
 import Tickets from '../Tickets'
 import type { TicketDraft } from '../api'
@@ -47,9 +47,9 @@ test('an employee sees their tickets and their status, with no status buttons', 
   server({ 'GET /tickets?size=50': page([ticket({ status: 'IN_PROGRESS' })]) })
   render(<Tickets user={employee} />)
 
-  expect(await screen.findByText('IN_PROGRESS')).toBeInTheDocument()
+  expect(await screen.findByRole('listitem', { name: 'Ticket 7' })).toHaveTextContent('In progress')
   expect(screen.getByRole('heading', { name: 'My tickets' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'RESOLVED' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Resolve' })).not.toBeInTheDocument()
 })
 
 test('an admin moves a ticket using the version they saw', async () => {
@@ -59,8 +59,53 @@ test('an admin moves a ticket using the version they saw', async () => {
   })
   render(<Tickets user={admin} />)
 
-  await userEvent.click(await screen.findByRole('button', { name: 'RESOLVED' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Resolve' }))
 
   expect(api.sent('PATCH', '/admin/tickets/7')[0].body).toEqual({ status: 'RESOLVED', version: 3 })
   expect(await screen.findByText(/changed by someone else/)).toBeInTheDocument()
+})
+
+const two = [ticket(), ticket({ id: 8, title: 'Printer jam', description: 'Third floor', status: 'RESOLVED', priority: 'LOW' })]
+
+test('status, priority and search narrow the list', async () => {
+  server({ 'GET /tickets?size=50': page(two) })
+  render(<Tickets user={employee} />)
+  await screen.findByText('Printer jam')
+
+  await userEvent.click(screen.getByRole('button', { name: /^Resolved/ }))
+  expect(screen.queryByText('VPN down')).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: /^All/ }))
+  await userEvent.type(screen.getByRole('searchbox'), 'floor')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+
+  await userEvent.selectOptions(screen.getByLabelText('Filter by priority'), 'HIGH')
+  expect(screen.getByText('No tickets match these filters.')).toBeInTheDocument()
+})
+
+test('closing asks first, because it cannot be undone', async () => {
+  const api = server({ 'GET /admin/tickets?size=50': page([ticket()]), 'PATCH /admin/tickets/7': ticket({ status: 'CLOSED' }) })
+  const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  render(<Tickets user={admin} />)
+  const close = await screen.findByRole('button', { name: 'Close' })
+
+  await userEvent.click(close)
+  expect(api.sent('PATCH', '/admin/tickets/7')).toHaveLength(0)
+
+  ask.mockReturnValue(true)
+  await userEvent.click(close)
+  expect(api.sent('PATCH', '/admin/tickets/7')[0].body).toEqual({ status: 'CLOSED', version: 3 })
+})
+
+test('a new ticket is sent from the form', async () => {
+  const api = server({ 'GET /tickets?size=50': page([]), 'POST /tickets': ticket() })
+  render(<Tickets user={employee} />)
+
+  await userEvent.click(screen.getByRole('button', { name: 'New ticket' }))
+  await userEvent.type(screen.getByLabelText('Title'), 'Wifi')
+  await userEvent.type(screen.getByLabelText('What is wrong?'), 'No signal')
+  await userEvent.click(screen.getByRole('button', { name: 'Create ticket' }))
+
+  expect(api.sent('POST', '/tickets')[0].body).toEqual({ title: 'Wifi', description: 'No signal', priority: 'MEDIUM' })
+  expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
 })

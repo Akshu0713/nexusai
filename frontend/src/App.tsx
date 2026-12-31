@@ -39,6 +39,8 @@ export default function App() {
     )
   }
 
+  const role = user.role === 'ADMIN' ? 'Administrator' : 'Employee'
+
   function toggle() {
     setNarrow(!narrow)
     save('nexusai-sidebar', narrow ? 'wide' : 'narrow')
@@ -63,7 +65,10 @@ export default function App() {
         ))}
         <span className="grow" />
         <div className="account">
-          <span className="label">{user.fullName}<small>{user.role === 'ADMIN' ? 'Administrator' : 'Employee'}</small></span>
+          <span className="label">
+            {user.fullName}
+            {user.fullName !== role && <small>{role}</small>}
+          </span>
           <ThemePicker theme={theme} onChange={setTheme} />
           <button className="nav" title="Sign out"
             onClick={() => logout().finally(() => { setUser(null); setTab('chat') })}>

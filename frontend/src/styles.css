@@ -114,6 +114,35 @@ th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
 .cards div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.9rem; }
 .cards p { margin: 0.3rem 0 0; overflow-wrap: anywhere; }
 
+/* Tickets */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.page-head h1 { margin: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.new-ticket { display: flex; flex-direction: column; gap: 0.7rem; padding: 1rem; margin-bottom: 1rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.8rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.2rem; margin-right: auto; }
+.count { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hint { color: var(--muted); }
+.tickets { list-style: none; margin-block: 0; padding: 0; }
+.tickets li { display: flex; gap: 0.9rem; padding: 0.9rem 1rem; }
+.tickets li + li { border-top: 1px solid var(--line); }
+.tickets .number { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.2rem; }
+.tickets .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tickets h2 { font-size: 1rem; margin: 0; }
+.tickets p { margin: 0.2rem 0 0.5rem; color: var(--muted); white-space: pre-wrap; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.8rem; color: var(--muted); }
+.priority::before { content: ''; display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-right: 0.35rem; background: var(--line); }
+.priority.high::before { background: var(--danger); }
+.priority.medium::before { background: var(--mark); }
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.6rem; }
+.side .row { justify-content: flex-end; gap: 0.35rem; }
+.side button.small { color: var(--ink); }
+.status { font-size: 0.8rem; font-weight: 600; padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.status.open { border-color: var(--accent); color: var(--accent); }
+.status.in_progress { border-color: var(--mark); }
+.status.resolved { background: var(--raised); }
+.status.closed { color: var(--muted); }
+
 /* Phones: the sidebar becomes a top bar and old chats fold away. */
 @media (max-width: 760px) {
   .app, .chat { flex-direction: column; }
@@ -130,5 +159,9 @@ th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
   .empty { padding-top: 4vh; }
   .page { padding: 0.8rem; min-height: 0; }
   table { display: block; overflow-x: auto; }
+  .tickets li { flex-wrap: wrap; }
+  .tickets .body { flex-basis: calc(100% - 3.5rem); }
+  .side { flex-basis: 100%; flex-direction: row; justify-content: space-between; align-items: center; }
+  .filters input[type=search] { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .thinking { animation: none; } }

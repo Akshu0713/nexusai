@@ -28,8 +28,9 @@ public class AdminRepository {
                 rs.getLong("users"),
                 grouped("select status, count(*) from documents group by status"),
                 grouped("select status, count(*) from support_tickets group by status"),
-                grouped("select outcome, count(*) from tool_execution_logs"
-                        + " where tool_name = 'proposeTicket' group by outcome"),
+                // Current state of each draft. The tool log only records that one was proposed.
+                grouped("select case when status = 'PENDING' and expires_at <= now() then 'EXPIRED' else status end,"
+                        + " count(*) from pending_actions where action_type = 'CREATE_TICKET' group by 1"),
                 rs.getLong("questions"),
                 rs.getLong("answers"),
                 rs.getLong("without_model"),

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import Documents from '../Documents'
 import { admin, doc, employee, Failure, page, server } from './server'
 
@@ -61,35 +61,79 @@ test('sharing sends the chosen people', async () => {
   render(<Documents user={employee} />)
 
   await userEvent.click(await screen.findByRole('button', { name: 'Share' }))
-  expect(screen.queryByRole('option', { name: 'Everyone' })).not.toBeInTheDocument()
-  await userEvent.selectOptions(screen.getByRole('combobox'), 'SHARED')
-  await userEvent.type(screen.getByPlaceholderText(/Emails/), 'a@example.com, b@example.com')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.queryByRole('option', { name: 'Everyone' })).not.toBeInTheDocument()
+  await userEvent.selectOptions(dialog.getByRole('combobox'), 'SHARED')
+  await userEvent.type(dialog.getByLabelText(/Emails/), 'a@example.com, b@example.com')
+  await userEvent.click(dialog.getByRole('button', { name: 'Save access' }))
 
   expect(api.sent('PUT', '/documents/d1/permissions')[0].body)
     .toEqual({ visibility: 'SHARED', userEmails: ['a@example.com', 'b@example.com'] })
 })
 
-test('re-index asks the server to process the document again', async () => {
+test('re-index warns first, then asks the server to process the document again', async () => {
   const api = server({ [LIST]: page([doc({ status: 'FAILED' })]), 'POST /documents/d1/reindex': undefined })
   render(<Documents user={employee} />)
 
   await userEvent.click(await screen.findByRole('button', { name: 'Re-index' }))
+  expect(api.sent('POST', '/documents/d1/reindex')).toHaveLength(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Re-index document' }))
 
   expect(api.sent('POST', '/documents/d1/reindex')).toHaveLength(1)
 })
 
 test('delete happens only after the user confirms', async () => {
   const api = server({ [LIST]: page([doc()]), 'DELETE /documents/d1': undefined })
-  const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
   render(<Documents user={employee} />)
   const button = await screen.findByRole('button', { name: 'Delete' })
 
   await userEvent.click(button)
-  expect(ask).toHaveBeenCalledWith('Delete "Handbook.pdf"?')
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(api.sent('DELETE', '/documents/d1')).toHaveLength(0)
 
-  ask.mockReturnValue(true)
   await userEvent.click(button)
+  await userEvent.click(screen.getByRole('button', { name: 'Delete document' }))
   expect(api.sent('DELETE', '/documents/d1')).toHaveLength(1)
+})
+
+test('a failed share keeps the dialog open with the reason', async () => {
+  server({ [LIST]: page([doc()]), 'PUT /documents/d1/permissions': new Failure(400, 'No user with email x@example.com') })
+  render(<Documents user={employee} />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Share' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialog.getByRole('combobox'), 'SHARED')
+  await userEvent.type(dialog.getByLabelText(/Emails/), 'x@example.com')
+  await userEvent.click(dialog.getByRole('button', { name: 'Save access' }))
+
+  expect(await dialog.findByRole('alert')).toHaveTextContent('No user with email')
+})
+
+test('search and the access filter narrow the list', async () => {
+  server({ [LIST]: page([doc(), doc({ id: 'd2', title: 'Policy.pdf', visibility: 'ORG' })]) })
+  render(<Documents user={employee} />)
+  await screen.findByText('Policy.pdf')
+
+  await userEvent.type(screen.getByRole('searchbox'), 'pol')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  await userEvent.selectOptions(screen.getByLabelText('Filter by access'), 'PRIVATE')
+  expect(screen.getByText('No documents match.')).toBeInTheDocument()
+})
+
+test('a dropped PDF is uploaded with its category, and another file type is refused', async () => {
+  const api = server({ [LIST]: page([]), 'POST /documents': doc() })
+  render(<Documents user={employee} />)
+  const zone = screen.getByText('Drop a PDF here, or click to choose')
+
+  fireEvent.drop(zone, { dataTransfer: { files: [new File(['x'], 'notes.txt')] } })
+  expect(screen.getByRole('alert')).toHaveTextContent('Only PDF files')
+  expect(screen.getByRole('button', { name: 'Upload PDF' })).toBeDisabled()
+
+  fireEvent.drop(zone, { dataTransfer: { files: [pdf()] } })
+  await userEvent.selectOptions(screen.getByLabelText('Category'), 'HR')
+  await userEvent.click(screen.getByRole('button', { name: 'Upload PDF' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('leave.pdf uploaded')
+  expect((api.sent('POST', '/documents')[0].body as FormData).get('category')).toBe('HR')
 })

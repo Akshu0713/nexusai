@@ -2,6 +2,7 @@ export type User = { id: string; email: string; fullName: string; role: 'ADMIN' 
 export type Doc = {
   id: string; ownerId: string; title: string; visibility: 'PRIVATE' | 'SHARED' | 'ORG'
   status: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
+  category: 'HR' | 'IT' | 'FINANCE' | 'GENERAL'; sizeBytes: number; createdAt: string
 }
 export type Page<T> = { items: T[] }
 export type ChatSession = { id: string; title: string }

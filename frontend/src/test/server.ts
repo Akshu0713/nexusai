@@ -42,7 +42,8 @@ export const session = (user: User) => ({ accessToken: 'test-token', user })
 export const page = <T>(items: T[]) => ({ items })
 
 export const doc = (over: Partial<Doc> = {}): Doc =>
-  ({ id: 'd1', ownerId: 'u1', title: 'Handbook.pdf', visibility: 'PRIVATE', status: 'READY', ...over })
+  ({ id: 'd1', ownerId: 'u1', title: 'Handbook.pdf', visibility: 'PRIVATE', status: 'READY',
+    category: 'GENERAL', sizeBytes: 2048, createdAt: '2026-01-01T00:00:00Z', ...over })
 export const ticket = (over: Partial<Ticket> = {}): Ticket =>
   ({ id: 7, title: 'VPN down', description: 'Cannot connect', status: 'OPEN', priority: 'HIGH',
     version: 3, createdAt: '2026-01-01T00:00:00Z', ...over })

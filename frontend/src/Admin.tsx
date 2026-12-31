@@ -64,7 +64,7 @@ export default function Admin({ user }: { user: User }) {
       </table>
 
       <h2>All documents</h2>
-      <DocumentTable docs={docs} user={user} busy={busy} run={run} />
+      <DocumentTable docs={docs} user={user} busy={busy} error={error} run={run} />
     </main>
   )
 }

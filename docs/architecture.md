@@ -52,13 +52,14 @@ on the host.
 ## Request lifecycle and sign-in
 
 1. Sign-in returns a JWT access token (HS256, 15 minutes) and sets a refresh token in an HttpOnly cookie (7 days).
-2. The browser sends the access token as a Bearer header. Spring Security checks signature, issuer and expiry.
+2. The browser sends the access token as a Bearer header. Spring Security checks signature, issuer and expiry, then that
+   the account is still enabled (one database lookup per request).
 3. Everything outside `/api/v1/auth/**`, health and API docs needs a token. `/api/v1/admin/**` needs the ADMIN role.
 4. Services then check ownership, taking the user ID from the token and never from the request body.
 5. Each refresh replaces the refresh token. Using an old one again revokes all of that user's refresh tokens.
    Only a hash of the token is stored.
 6. The two cookie endpoints (refresh, logout) also require a custom header as CSRF protection.
-7. Sign-in is limited to 5 attempts in 15 minutes for one email from one address.
+7. Sign-in is limited to 5 attempts in 15 minutes for one email from one address. The count is in the database.
 8. Registration is off unless `REGISTRATION_ENABLED=true`.
 
 ## PDF ingestion
@@ -129,10 +130,9 @@ the lookup would work without the model.
 ## Limits that come from this design
 
 - Losing access to a document hides its citations in old chats, but answers already written from it stay visible.
-- A disabled user keeps access until the access token expires, up to 15 minutes.
-- The sign-in limit is held in memory: it resets on restart and is not shared between two servers.
+- Every authenticated request reads the user's row, so that disabling takes effect at once.
 - PDFs are on local disk, so a second server would need shared storage.
 - One worker processes one document at a time.
 - A chat request waits for the model. There is no streaming.
-- An admin can change sharing on any document, including to give themselves access. This is not audited.
+- An admin can change sharing on any document, including to give themselves access. It is recorded, not prevented.
 - An answer can be wrong even with a citation. The citation shows the source, it does not prove the claim.

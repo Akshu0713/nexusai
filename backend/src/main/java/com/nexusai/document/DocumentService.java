@@ -39,9 +39,11 @@ public class DocumentService {
     private final DocumentStorage storage;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final AccessAuditRepository audit;
 
     public DocumentService(DocumentRepository documents, IngestionJobRepository jobs, UserRepository users,
-                           DocumentStorage storage, TransactionTemplate tx, Clock clock) {
+                           DocumentStorage storage, TransactionTemplate tx, Clock clock, AccessAuditRepository audit) {
+        this.audit = audit;
         this.documents = documents;
         this.jobs = jobs;
         this.users = users;
@@ -68,6 +70,9 @@ public class DocumentService {
                 Document saved = documents.saveAndFlush(new Document(ownerId, name, key, sha256,
                         content.length, category, visibility, clock.instant()));
                 jobs.save(new IngestionJob(saved.getId(), clock.instant()));
+                if (visibility == Visibility.ORG) {   // shared with everyone from the start
+                    audit.record(saved.getId(), name, ownerId, null, visibility, Set.of(), Set.of(), clock.instant());
+                }
                 return DocumentResponse.from(saved);
             });
         } catch (RuntimeException e) {
@@ -95,6 +100,7 @@ public class DocumentService {
 
     public DocumentResponse updateAccess(UUID id, UUID callerId, boolean admin, UpdateAccessRequest request) {
         return tx.execute(status -> {
+            audit.lock(id);
             Document document = manageable(id, callerId, admin);
             requireAdminForOrg(request.visibility(), admin);
             Set<UUID> grantees = Set.of();
@@ -104,9 +110,21 @@ public class DocumentService {
                 }
                 grantees = request.userEmails().stream().map(this::userId).collect(Collectors.toSet());
             }
+            Visibility before = document.getVisibility();
+            Set<UUID> old = document.getSharedWith();
             document.changeAccess(request.visibility(), grantees);
+            Set<UUID> added = minus(grantees, old);
+            Set<UUID> removed = minus(old, grantees);
+            if (before != request.visibility() || !added.isEmpty() || !removed.isEmpty()) {
+                audit.record(id, document.getTitle(), callerId, before, request.visibility(), added, removed,
+                        clock.instant());
+            }
             return DocumentResponse.from(document);
         });
+    }
+
+    private static Set<UUID> minus(Set<UUID> from, Set<UUID> other) {
+        return from.stream().filter(user -> !other.contains(user)).collect(Collectors.toSet());
     }
 
     public DocumentResponse reindex(UUID id, UUID callerId, boolean admin) {

@@ -1,6 +1,6 @@
 # NexusAI database design
 
-PostgreSQL 16 with pgvector. Flyway owns the schema (`backend/src/main/resources/db/migration`, V1 to V5) and
+PostgreSQL 16 with pgvector. Flyway owns the schema (`backend/src/main/resources/db/migration`, V1 to V6) and
 Hibernate only validates against it. The diagram is also in [er-diagram.mmd](er-diagram.mmd).
 
 ```mermaid
@@ -24,6 +24,7 @@ erDiagram
     users |o--o{ support_tickets : "assignee_id"
     pending_actions |o--o| support_tickets : "action_id"
     users ||--o{ tool_execution_logs : "user_id"
+    users ||--o{ document_access_changes : "changed_by"
     pending_actions |o--o{ tool_execution_logs : "action_id"
     chat_messages |o--o{ ai_request_logs : "message_id"
     roles {
@@ -134,6 +135,22 @@ erDiagram
         int duration_ms
         timestamptz created_at
     }
+    login_attempts {
+        char_64 key_hash PK
+        int attempts
+        timestamptz window_ends
+    }
+    document_access_changes {
+        bigint id PK
+        uuid document_id
+        varchar document_title
+        uuid changed_by FK
+        varchar old_visibility
+        varchar new_visibility
+        uuid_array added_users
+        uuid_array removed_users
+        timestamptz created_at
+    }
     ai_request_logs {
         uuid id PK
         uuid message_id FK
@@ -204,6 +221,7 @@ Ticket status changes use the `version` column, so a change based on a stale cop
 
 - **A document:** removes its jobs, passages and permissions. Citation rows stay with their links emptied, and are no
   longer shown. The stored snippet and the answer text remain in the database.
+- **Sharing history:** kept. It has no foreign key to the document and stores the title at the time of the change.
 - **A chat:** removes its messages, citations and drafts. Tickets and logs stay, with their links emptied.
 - **A user:** not supported. Accounts are disabled instead.
 

@@ -20,7 +20,7 @@ read, and never acts without their approval. NexusAI is an attempt at those thre
 - Follow-up questions, rewritten using your earlier questions.
 - "Raise a ticket" drafts a title and priority. No ticket exists until you confirm.
 - Ticket status by number, limited to tickets you can see.
-- Admin screen: counts, average search and model time, enabling or disabling users, and all documents.
+- Admin screen: counts, average search and model time, enabling or disabling users, sharing history, and all documents.
 
 ## Screenshots
 
@@ -123,6 +123,7 @@ erDiagram
     users |o--o{ support_tickets : "assignee_id"
     pending_actions |o--o| support_tickets : "action_id"
     users ||--o{ tool_execution_logs : "user_id"
+    users ||--o{ document_access_changes : "changed_by"
     pending_actions |o--o{ tool_execution_logs : "action_id"
     chat_messages |o--o{ ai_request_logs : "message_id"
 ```
@@ -185,7 +186,8 @@ To stop, run `docker compose down` from the project folder. Your data is kept.
 
 ## API
 
-With the backend running, every endpoint is listed at http://localhost:8080/swagger-ui.html.
+With the backend running, every endpoint is listed at http://localhost:8080/swagger-ui.html. That page needs no
+sign-in; set `API_DOCS_ENABLED=false` to turn it off.
 
 | Area | Base path |
 |---|---|
@@ -232,12 +234,11 @@ and citations, not the quality of answers.
 - The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.
 - Monitoring is timings and counts in the database, shown on the admin screen. There are no alerts or graphs.
 - The ticket list does not show who raised a ticket, and lists stop at 50 or 100 rows.
-- Sign-in is limited to 5 attempts per 15 minutes for each email and address. The count is held in memory, and
-  behind a proxy every user shares one address, so someone could lock another user's email out.
-- A disabled user keeps access for up to 15 minutes, until the access token expires.
+- Sign-in is limited to 5 attempts per 15 minutes for each email and address. Behind a proxy every user shares one address, so someone could lock another user's email out.
 - Registration is off by default, and there is no admin screen for creating accounts yet. To add users, set
   `REGISTRATION_ENABLED=true`, let them register, then turn it off again.
-- An admin can change sharing on any document, including to give themselves access. This is not audited.
+- An admin can change sharing on any document, including to give themselves access. The change is recorded and the
+  admin screen shows the newest 50, but nothing prevents it, and anyone with database access can edit the record.
 - A document shared with you is used to answer your questions. Text in it can mislead an answer, though it cannot
   start an action.
 - When registration is on, it reveals whether an email is already registered.

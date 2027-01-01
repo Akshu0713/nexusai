@@ -167,6 +167,30 @@ class AdminFlowIntegrationTest {
     }
 
     @Test
+    void disablingEndsSessionsAtOnceAndEnablingDoesNotReviveThem() throws Exception {
+        MvcResult registered = register(newEmail());
+        String user = "Bearer " + read(registered, "$.accessToken");
+        var cookie = registered.getResponse().getCookie("refresh_token");
+        String path = "/api/v1/admin/users/" + read(registered, "$.user.id");
+        String admin = "Bearer " + read(adminLogin(), "$.accessToken");
+        mvc.perform(get("/api/v1/users/me").header("Authorization", user)).andExpect(status().isOk());
+
+        mvc.perform(patch(path).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/users/me").header("Authorization", user)).andExpect(status().isUnauthorized());
+
+        mvc.perform(patch(path).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true));
+
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookie).header("X-CSRF-Protection", "1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void anAdminCannotDisableThemselves() throws Exception {
         MvcResult login = adminLogin();
 

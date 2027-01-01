@@ -1,6 +1,8 @@
 package com.nexusai.user;
 
+import com.nexusai.auth.RefreshTokenRepository;
 import com.nexusai.common.error.ApiException;
+import java.time.Clock;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
@@ -16,8 +18,13 @@ public class UserService {
 
     private final UserRepository users;
 
-    public UserService(UserRepository users) {
+    private final RefreshTokenRepository refreshTokens;
+    private final Clock clock;
+
+    public UserService(UserRepository users, RefreshTokenRepository refreshTokens, Clock clock) {
         this.users = users;
+        this.refreshTokens = refreshTokens;
+        this.clock = clock;
     }
 
     public UserResponse get(UUID id) {
@@ -26,7 +33,10 @@ public class UserService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
-    /** A disabled user cannot sign in or refresh. An access token already issued lasts until it expires. */
+    /**
+     * A disabled user is rejected on their next request. Their refresh tokens are revoked too,
+     * so enabling the account again does not bring an old session back.
+     */
     @Transactional
     public UserResponse setEnabled(UUID id, UUID callerId, boolean enabled) {
         if (id.equals(callerId)) {
@@ -39,7 +49,11 @@ public class UserService {
         } else {
             user.disable();
         }
-        return UserResponse.from(user);
+        UserResponse response = UserResponse.from(user);   // before the bulk update below
+        if (!enabled) {
+            refreshTokens.revokeAllForUser(id, clock.instant());
+        }
+        return response;
     }
 
     public PageResponse<UserResponse> list(Pageable pageable) {

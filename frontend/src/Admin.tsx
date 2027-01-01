@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { api, type Doc, type Page, type Stats, type User } from './api'
+import { api, type AccessChange, type Doc, type Page, type Stats, type User } from './api'
 import Dialog from './Dialog'
 import DocumentTable from './DocumentTable'
 import { useAction } from './useAction'
@@ -33,14 +33,17 @@ export default function Admin({ user }: { user: User }) {
   const [stats, setStats] = useState<Stats | null>(null)
   const [users, setUsers] = useState<User[]>([])
   const [docs, setDocs] = useState<Doc[]>([])
+  const [changes, setChanges] = useState<AccessChange[]>([])
   const [disabling, setDisabling] = useState<User | null>(null)
 
   const load = useCallback(async () => {
-    const [s, u, d] = await Promise.all([
+    const [s, u, d, c] = await Promise.all([
       api<Stats>('/admin/stats'),
       api<Page<User>>('/admin/users?size=100'),
       api<Page<Doc>>('/admin/documents?size=100'),
+      api<AccessChange[]>('/admin/access-changes'),
     ])
+    setChanges(c)
     setStats(s)
     setUsers(u.items)
     setDocs(d.items)
@@ -107,9 +110,29 @@ export default function Admin({ user }: { user: User }) {
       <h2 className="section">All documents</h2>
       <DocumentTable docs={docs} user={user} busy={busy} error={error} run={run} />
 
+      <h2 className="section">Sharing changes</h2>
+      {changes.length === 0 ? <p className="hint">No changes recorded yet.</p> : (
+        <ul className="panel rows" aria-label="Sharing changes">
+          {changes.map((c) => (
+            <li key={c.id}>
+              <div className="body">
+                <h3>{c.document}</h3>
+                <div className="meta">
+                  <span>{c.from ? `${words(c.from)} to ${words(c.to)}` : `Uploaded for everyone`}</span>
+                  {c.added.length > 0 && <span>Added {c.added.join(', ')}</span>}
+                  {c.removed.length > 0 && <span>Removed {c.removed.join(', ')}</span>}
+                  <span>{c.changedBy}</span>
+                  <span>{new Date(c.at).toLocaleString()}</span>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {disabling && (
         <Dialog title={`Disable ${disabling.fullName}?`} onClose={() => setDisabling(null)}>
-          <p>They cannot sign in again until you enable the account. If they are signed in now, their access can last up to 15 more minutes.</p>
+          <p>They are signed out on their next action and cannot sign in until you enable the account.</p>
           <div className="buttons">
             <button onClick={() => setDisabling(null)}>Cancel</button>
             <button className="danger" onClick={() => { setDisabling(null); setEnabled(disabling, false) }}>

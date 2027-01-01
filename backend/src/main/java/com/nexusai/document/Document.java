@@ -83,6 +83,7 @@ public class Document {
     public long getSizeBytes() { return sizeBytes; }
     public DocumentCategory getCategory() { return category; }
     public Visibility getVisibility() { return visibility; }
+    public Set<UUID> getSharedWith() { return Set.copyOf(sharedWith); }
     public DocumentStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
 

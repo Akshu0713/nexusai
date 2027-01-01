@@ -1,5 +1,6 @@
 package com.nexusai;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -9,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -146,5 +149,30 @@ class DocumentFlowIntegrationTest {
         mvc.perform(delete("/api/v1/documents/" + id).header("Authorization", owner))
                 .andExpect(status().isNoContent());
         read(owner, id).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void sharingChangesAreRecordedAndOnlyAdminsCanReadThem() throws Exception {
+        Account owner = employee();
+        Account colleague = employee();
+        String path = "/api/v1/documents/" + uploadedId(owner.token()) + "/permissions";
+        String share = "{\"visibility\":\"SHARED\",\"userEmails\":[\"%s\"]}".formatted(colleague.email());
+
+        for (String body : new String[] {share, share, "{\"visibility\":\"PRIVATE\"}"}) {
+            mvc.perform(put(path).header("Authorization", owner.token())
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        }
+
+        mvc.perform(get("/api/v1/admin/access-changes").header("Authorization", owner.token()))
+                .andExpect(status().isForbidden());
+        String log = mvc.perform(get("/api/v1/admin/access-changes").header("Authorization", admin()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> mine = JsonPath.read(log, "$[?(@.changedBy == '%s')]".formatted(owner.email()));
+        // Newest first. Repeating the same share changed nothing, so it is not recorded.
+        assertThat(mine).hasSize(2);
+        assertThat(mine.get(0)).containsEntry("from", "SHARED").containsEntry("to", "PRIVATE")
+                .containsEntry("removed", List.of(colleague.email()));
+        assertThat(mine.get(1)).containsEntry("from", "PRIVATE").containsEntry("to", "SHARED")
+                .containsEntry("added", List.of(colleague.email()));
     }
 }

@@ -20,6 +20,10 @@ export type Ticket = {
   id: number; title: string; description: string; status: TicketStatus; priority: Priority
   version: number; createdAt: string
 }
+export type AccessChange = {
+  id: number; at: string; document: string; changedBy: string
+  from: Doc['visibility'] | null; to: Doc['visibility']; added: string[]; removed: string[]
+}
 export type Stats = {
   users: number; questions: number; answers: number; answeredWithoutModel: number
   averageRetrievalMs: number | null; averageModelMs: number | null

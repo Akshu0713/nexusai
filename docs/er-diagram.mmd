@@ -18,6 +18,7 @@ erDiagram
     users |o--o{ support_tickets : "assignee_id"
     pending_actions |o--o| support_tickets : "action_id"
     users ||--o{ tool_execution_logs : "user_id"
+    users ||--o{ document_access_changes : "changed_by"
     pending_actions |o--o{ tool_execution_logs : "action_id"
     chat_messages |o--o{ ai_request_logs : "message_id"
     roles {
@@ -126,6 +127,22 @@ erDiagram
         jsonb arguments
         varchar outcome
         int duration_ms
+        timestamptz created_at
+    }
+    login_attempts {
+        char_64 key_hash PK
+        int attempts
+        timestamptz window_ends
+    }
+    document_access_changes {
+        bigint id PK
+        uuid document_id
+        varchar document_title
+        uuid changed_by FK
+        varchar old_visibility
+        varchar new_visibility
+        uuid_array added_users
+        uuid_array removed_users
         timestamptz created_at
     }
     ai_request_logs {

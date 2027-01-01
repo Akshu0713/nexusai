@@ -30,6 +30,13 @@ spring:
       max-file-size: 20MB
       max-request-size: 21MB
 
+# Swagger UI and the OpenAPI file need no sign-in. Turn them off for anything reachable by others.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+
 app:
   chat:
     min-score: ${CHAT_MIN_SCORE:0.6}

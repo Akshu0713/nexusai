@@ -1,50 +1,52 @@
 package com.nexusai.auth;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
-import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
  * Allows a few sign-in attempts per email and address in each window. An attempt is counted
  * before the password is checked, so parallel guesses cannot all slip under the limit.
- * Held in memory: it resets on restart and is not shared between instances.
+ * Counts are in the database, so a restart does not reset them.
  */
 @Component
 class LoginThrottle {
 
     static final int MAX_ATTEMPTS = 5;
     static final Duration WINDOW = Duration.ofMinutes(15);
-    private static final int CLEAN_ABOVE = 10_000;
 
-    private record Attempts(int count, Instant until) {
-    }
-
-    private final ConcurrentHashMap<String, Attempts> attempts = new ConcurrentHashMap<>();
+    private final JdbcTemplate jdbc;
     private final Clock clock;
 
-    LoginThrottle(Clock clock) {
+    LoginThrottle(JdbcTemplate jdbc, Clock clock) {
+        this.jdbc = jdbc;
         this.clock = clock;
     }
 
     static String key(String email, String address) {
-        return email.strip().toLowerCase(Locale.ROOT) + "|" + address;
+        return AuthService.sha256(email.strip().toLowerCase(Locale.ROOT) + "|" + address);
     }
 
     boolean tryAcquire(String key) {
         Instant now = clock.instant();
-        if (attempts.size() > CLEAN_ABOVE) {
-            attempts.values().removeIf(a -> !a.until().isAfter(now));
-        }
-        // compute is atomic for one key.
-        return attempts.compute(key, (k, a) -> a == null || !a.until().isAfter(now)
-                ? new Attempts(1, now.plus(WINDOW))
-                : new Attempts(a.count() + 1, a.until())).count() <= MAX_ATTEMPTS;
+        Timestamp current = Timestamp.from(now);
+        jdbc.update("delete from login_attempts where window_ends <= ?", current);
+        // One statement, so the database serialises attempts for one key.
+        Integer attempts = jdbc.queryForObject("""
+                insert into login_attempts as a (key_hash, attempts, window_ends) values (?, 1, ?)
+                on conflict (key_hash) do update set
+                    attempts = case when a.window_ends <= ? then 1 else a.attempts + 1 end,
+                    window_ends = case when a.window_ends <= ? then excluded.window_ends else a.window_ends end
+                returning attempts
+                """, Integer.class, key, Timestamp.from(now.plus(WINDOW)), current, current);
+        return attempts != null && attempts <= MAX_ATTEMPTS;
     }
 
     void succeeded(String key) {
-        attempts.remove(key);
+        jdbc.update("delete from login_attempts where key_hash = ?", key);
     }
 }

@@ -308,8 +308,8 @@ class SecurityConcurrencyIntegrationTest {
         assertThat(stored).startsWith("$2").hasSize(60).doesNotContain(PASSWORD);
     }
 
-    private static String token(JwtEncoder with, String issuer, Instant expires) {
-        JwtClaimsSet claims = JwtClaimsSet.builder().issuer(issuer).subject(UUID.randomUUID().toString())
+    private static String token(JwtEncoder with, String subject, String issuer, Instant expires) {
+        JwtClaimsSet claims = JwtClaimsSet.builder().issuer(issuer).subject(subject)
                 .issuedAt(expires.minusSeconds(900)).expiresAt(expires).claim("role", "ADMIN").build();
         return with.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
@@ -322,6 +322,7 @@ class SecurityConcurrencyIntegrationTest {
     @Test
     void expiredForeignAndUnsignedTokensAreRejected() throws Exception {
         Instant later = Instant.now().plusSeconds(600);
+        String id = jdbc.queryForObject("select id::text from users where email = 'admin@example.com'", String.class);
         var otherKey = new NimbusJwtEncoder(new ImmutableSecret<>(
                 new SecretKeySpec("another-secret-another-secret!!!".getBytes(), "HmacSHA256")));
         var base64 = Base64.getUrlEncoder().withoutPadding();
@@ -329,10 +330,12 @@ class SecurityConcurrencyIntegrationTest {
                 + base64.encodeToString("{\"iss\":\"nexusai\",\"sub\":\"x\",\"role\":\"ADMIN\"}".getBytes()) + ".";
 
         // Control: the same token with nothing wrong is accepted, so each failure below has one cause.
-        listUsers(token(encoder, "nexusai", later)).andExpect(status().isOk());
-        listUsers(token(encoder, "nexusai", Instant.now().minusSeconds(300))).andExpect(status().isUnauthorized());
-        listUsers(token(encoder, "someone-else", later)).andExpect(status().isUnauthorized());
-        listUsers(token(otherKey, "nexusai", later)).andExpect(status().isUnauthorized());
+        listUsers(token(encoder, id, "nexusai", later)).andExpect(status().isOk());
+        listUsers(token(encoder, id, "nexusai", Instant.now().minusSeconds(300))).andExpect(status().isUnauthorized());
+        listUsers(token(encoder, id, "someone-else", later)).andExpect(status().isUnauthorized());
+        listUsers(token(otherKey, id, "nexusai", later)).andExpect(status().isUnauthorized());
+        // Correctly signed, but for an account that does not exist.
+        listUsers(token(encoder, UUID.randomUUID().toString(), "nexusai", later)).andExpect(status().isUnauthorized());
         listUsers(unsigned).andExpect(status().isUnauthorized());
     }
 

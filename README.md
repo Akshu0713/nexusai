@@ -226,8 +226,8 @@ and citations, not the quality of answers.
   point" does not work. The rewrite can be wrong; the chat shows what was searched for.
 - A ticket is only offered when the message asks for one ("raise / create / open a ticket").
 - Ticket status needs the number in the message, and fails if the small model does not call the tool.
-- A ticket draft's buttons are lost if you reload, switch chats or leave the Chat screen, and the saved message
-  still says it is not created until you confirm it, even after you have.
+- A ticket draft can be confirmed for 15 minutes. It comes back when you reopen its chat; drafts made before
+  this feature do not.
 - Text PDFs only. Scanned pages are not read.
 - The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.
 - Monitoring is timings and counts in the database, shown on the admin screen. There are no alerts or graphs.

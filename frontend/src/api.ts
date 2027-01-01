@@ -8,7 +8,11 @@ export type Page<T> = { items: T[] }
 export type ChatSession = { id: string; title: string }
 export type Citation = { number: number; documentId: string; title: string; pageNumber: number; snippet: string }
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH'
-export type TicketDraft = { actionId: string; title: string; description: string; priority: Priority }
+export type TicketDraft = {
+  actionId: string; title: string; description: string; priority: Priority
+  /** Only present on drafts restored from chat history. */
+  status?: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED'; ticketId?: number | null
+}
 export type Message = { role: 'USER' | 'ASSISTANT'; content: string; citations: Citation[]; draft?: TicketDraft; searchedFor?: string }
 export type Answer = { answer: string; citations: Citation[]; ticketDraft: TicketDraft | null; searchedFor: string | null }
 export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
@@ -28,10 +32,14 @@ type TokenResponse = { accessToken: string; user: User }
 let token = ''
 let refreshing: Promise<User | null> | null = null
 
+export class ApiError extends Error {
+  constructor(text: string, readonly status: number) { super(text) }
+}
+
 async function problem(response: Response): Promise<Error> {
   const body = await response.json().catch(() => null)
   const fields = body?.errors ? ': ' + Object.entries(body.errors).map(([k, v]) => `${k} ${v}`).join(', ') : ''
-  return new Error((body?.detail ?? `Request failed (${response.status}). Is the backend running?`) + fields)
+  return new ApiError((body?.detail ?? `Request failed (${response.status}). Is the backend running?`) + fields, response.status)
 }
 
 async function signIn(path: string, body: object): Promise<User> {

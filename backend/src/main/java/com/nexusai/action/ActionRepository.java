@@ -18,13 +18,14 @@ public class ActionRepository {
         this.jdbc = jdbc;
     }
 
-    public void insert(UUID sessionId, UUID userId, TicketDraft draft) {
+    public void insert(UUID sessionId, UUID messageId, UUID userId, TicketDraft draft) {
         jdbc.update("""
-                insert into pending_actions (id, session_id, user_id, action_type, payload, status, expires_at)
-                values (?, ?, ?, 'CREATE_TICKET',
+                insert into pending_actions
+                    (id, session_id, message_id, user_id, action_type, payload, status, expires_at)
+                values (?, ?, ?, ?, 'CREATE_TICKET',
                         jsonb_build_object('title', ?::text, 'description', ?::text, 'priority', ?::text),
                         'PENDING', ?)
-                """, draft.actionId(), sessionId, userId, draft.title(), draft.description(),
+                """, draft.actionId(), sessionId, messageId, userId, draft.title(), draft.description(),
                 draft.priority().name(), Timestamp.from(draft.expiresAt()));
     }
 

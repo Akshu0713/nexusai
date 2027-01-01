@@ -1,6 +1,7 @@
 package com.nexusai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -156,6 +157,48 @@ class TicketDraftFlowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("VPN fails"))
                 .andExpect(jsonPath("$.priority").value("LOW"));
+    }
+
+    private ResultActions history(String token, String session) throws Exception {
+        return mvc.perform(get("/api/v1/chat/sessions/" + session + "/messages").header("Authorization", token));
+    }
+
+    private String latestSession(String token) throws Exception {
+        MvcResult result = mvc.perform(get("/api/v1/chat/sessions").header("Authorization", token)).andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$[0].id");
+    }
+
+    @Test
+    void theDraftIsRestoredWithTheChatAndShowsWhatHappenedToIt() throws Exception {
+        String user = employee();
+        String action = draft(user);
+        String session = latestSession(user);
+        history(user, session)
+                .andExpect(jsonPath("$[1].draft.actionId").value(action))
+                .andExpect(jsonPath("$[1].draft.status").value("PENDING"))
+                .andExpect(jsonPath("$[1].draft.priority").value("HIGH"))
+                .andExpect(jsonPath("$[0].draft").isEmpty());
+
+        MvcResult created = act(user, action, "confirm").andExpect(status().isCreated()).andReturn();
+        Integer ticket = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        history(user, session)
+                .andExpect(jsonPath("$[1].draft.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$[1].draft.ticketId").value(ticket));
+
+        history(employee(), session).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aRestoredDraftShowsThatItWasCancelledOrHasExpired() throws Exception {
+        String user = employee();
+        act(user, draft(user), "cancel").andExpect(status().isNoContent());
+        history(user, latestSession(user)).andExpect(jsonPath("$[1].draft.status").value("CANCELLED"));
+
+        String expired = draft(user);
+        jdbc.update("update pending_actions set expires_at = now() - interval '1 minute' where id = ?::uuid", expired);
+        String session = jdbc.queryForObject("select session_id::text from pending_actions where id = ?::uuid",
+                String.class, expired);
+        history(user, session).andExpect(jsonPath("$[1].draft.status").value("EXPIRED"));
     }
 
     @Test

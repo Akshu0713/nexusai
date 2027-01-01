@@ -73,3 +73,49 @@ test('if the model is down the question is kept for another try', async () => {
   expect(await screen.findByText(/local model is not available/)).toBeInTheDocument()
   expect(screen.getByPlaceholderText('Ask a question')).toHaveValue('How much leave?')
 })
+
+const saved = (status: string, ticketId: number | null = null) => ({
+  'GET /chat/sessions': [{ id: 's1', title: 'VPN chat' }],
+  'GET /chat/sessions/s1/messages': [
+    { role: 'USER', content: 'Raise a ticket: VPN down', citations: [], draft: null },
+    { role: 'ASSISTANT', content: 'I drafted a ticket for you to confirm: "VPN down".', citations: [],
+      draft: { actionId: 'x1', title: 'VPN down', description: 'VPN down', priority: 'HIGH', status, ticketId } },
+  ],
+})
+const openSaved = async () => userEvent.click(await screen.findByRole('button', { name: 'VPN chat' }))
+
+test('a pending draft comes back with the chat and can still be confirmed', async () => {
+  const api = server({ ...saved('PENDING'), 'POST /actions/x1/confirm': { id: 7 } })
+  render(<Chat />)
+
+  await openSaved()
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByText('Ticket #7 created.')).toBeInTheDocument()
+  expect(api.sent('POST', '/actions/x1/confirm')).toHaveLength(1)
+})
+
+test.each([
+  ['CONFIRMED', 7, 'Ticket #7 created.'],
+  ['CANCELLED', null, /Draft cancelled/],
+  ['EXPIRED', null, /This draft expired/],
+] as const)('a %s draft shows its outcome and no form', async (status, ticketId, text) => {
+  server(saved(status, ticketId))
+  render(<Chat />)
+
+  await openSaved()
+
+  expect(await screen.findByText(text)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+})
+
+test('a draft already used elsewhere removes the form and says so', async () => {
+  server({ ...saved('PENDING'), 'POST /actions/x1/confirm': new Failure(409, 'This draft was already used') })
+  render(<Chat />)
+
+  await openSaved()
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByText('This draft was already used')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+})

@@ -1,6 +1,6 @@
 # NexusAI database design
 
-PostgreSQL 16 with pgvector. Flyway owns the schema (`backend/src/main/resources/db/migration`, V1 to V4) and
+PostgreSQL 16 with pgvector. Flyway owns the schema (`backend/src/main/resources/db/migration`, V1 to V5) and
 Hibernate only validates against it. The diagram is also in [er-diagram.mmd](er-diagram.mmd).
 
 ```mermaid
@@ -18,6 +18,7 @@ erDiagram
     document_chunks |o--o{ message_citations : "chunk_id"
     documents |o--o{ message_citations : "document_id"
     chat_sessions ||--o{ pending_actions : "session_id"
+    chat_messages |o--o{ pending_actions : "message_id"
     users ||--o{ pending_actions : "user_id"
     users ||--o{ support_tickets : "requester_id"
     users |o--o{ support_tickets : "assignee_id"
@@ -104,6 +105,7 @@ erDiagram
     pending_actions {
         uuid id PK
         uuid session_id FK
+        uuid message_id FK
         uuid user_id FK
         varchar action_type
         jsonb payload
@@ -160,7 +162,7 @@ erDiagram
 | `chat_sessions` | Conversations | FK `user_id` |
 | `chat_messages` | Questions and answers | FK `session_id`. USER or ASSISTANT |
 | `message_citations` | Sources shown under an answer | FK `message_id`, `chunk_id`, `document_id` |
-| `pending_actions` | Drafts waiting for the user | FK `session_id`, `user_id`. JSONB `payload` |
+| `pending_actions` | Drafts waiting for the user | FK `session_id`, `message_id`, `user_id`. JSONB `payload` |
 | `support_tickets` | Tickets | FK `requester_id`, unique `action_id`, `version` column |
 | `tool_execution_logs` | Tool calls and outcomes | FK `user_id`, `action_id`. JSONB `arguments` |
 | `ai_request_logs` | Model name and timings for document questions | FK `message_id` |

@@ -1,9 +1,11 @@
 package com.nexusai.chat;
 
 import com.nexusai.chat.ChatDtos.Citation;
+import com.nexusai.chat.ChatDtos.DraftState;
 import com.nexusai.chat.ChatDtos.MessageResponse;
 import com.nexusai.chat.ChatDtos.SessionResponse;
 import com.nexusai.retrieval.SearchRepository;
+import com.nexusai.ticket.TicketPriority;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -84,7 +86,22 @@ public class ChatRepository {
     }
 
     /** Citations are re-checked on every read: losing access to a document also hides its snippets. */
-    public List<MessageResponse> history(UUID sessionId, UUID userId) {
+    public List<MessageResponse> history(UUID sessionId, UUID userId, Instant now) {
+        Map<UUID, DraftState> drafts = new HashMap<>();
+        jdbc.query("""
+                select a.message_id, a.id, a.payload->>'title' as title, a.payload->>'description' as description,
+                       a.payload->>'priority' as priority, a.expires_at, t.id as ticket_id,
+                       case when a.status = 'PENDING' and a.expires_at <= ? then 'EXPIRED' else a.status end as state
+                from pending_actions a
+                join chat_messages m on m.id = a.message_id
+                left join support_tickets t on t.action_id = a.id
+                where m.session_id = ? and a.user_id = ?
+                """, rs -> {
+            drafts.put(rs.getObject("message_id", UUID.class), new DraftState(rs.getObject("id", UUID.class),
+                    rs.getString("title"), rs.getString("description"),
+                    TicketPriority.valueOf(rs.getString("priority")), rs.getTimestamp("expires_at").toInstant(),
+                    rs.getString("state"), rs.getObject("ticket_id", Long.class)));
+        }, Timestamp.from(now), sessionId, userId);
         Map<UUID, List<Citation>> citations = new HashMap<>();
         jdbc.query("""
                 select c.message_id, c.number, c.document_id, d.title, c.page_number, c.snippet
@@ -102,6 +119,7 @@ public class ChatRepository {
                 where session_id = ? order by created_at
                 """, (rs, n) -> new MessageResponse(rs.getString("role"), rs.getString("content"),
                 rs.getTimestamp("created_at").toInstant(),
-                citations.getOrDefault(rs.getObject("id", UUID.class), List.of())), sessionId);
+                citations.getOrDefault(rs.getObject("id", UUID.class), List.of()),
+                drafts.get(rs.getObject("id", UUID.class))), sessionId);
     }
 }

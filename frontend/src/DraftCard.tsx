@@ -1,5 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { api, message, type Priority, type Ticket, type TicketDraft } from './api'
+import { api, ApiError, message, type Priority, type Ticket, type TicketDraft } from './api'
+
+/** What to say about a draft that can no longer be used, or '' while it can. */
+function closed({ status, ticketId }: TicketDraft) {
+  if (status === 'CONFIRMED') return ticketId ? `Ticket #${ticketId} created.` : 'This draft was confirmed.'
+  if (status === 'CANCELLED') return 'Draft cancelled. No ticket was created.'
+  if (status === 'EXPIRED') return 'This draft expired. No ticket was created. Ask again to get a new one.'
+  return ''
+}
 
 /** The model only suggested this. Nothing is created until the user presses Confirm. */
 export default function DraftCard({ draft }: { draft: TicketDraft }) {
@@ -16,7 +24,9 @@ export default function DraftCard({ draft }: { draft: TicketDraft }) {
     try {
       setResult(await action())
     } catch (e) {
-      setError(message(e))
+      // 409: used, cancelled or expired elsewhere. The form can no longer work.
+      if (e instanceof ApiError && e.status === 409) setResult(message(e))
+      else setError(message(e))
     }
     setBusy(false)
   }
@@ -36,7 +46,8 @@ export default function DraftCard({ draft }: { draft: TicketDraft }) {
     })
   }
 
-  if (result) return <p className="draft">{result}</p>
+  const done = result || closed(draft)
+  if (done) return <p className="draft" role="status">{done}</p>
 
   return (
     <form className="draft" onSubmit={confirmDraft}>

@@ -114,7 +114,7 @@ public class ChatService {
 
     public List<MessageResponse> history(UUID sessionId, UUID userId) {
         requireOwner(sessionId, userId);
-        return chats.history(sessionId, userId);
+        return chats.history(sessionId, userId, clock.instant());
     }
 
     public void delete(UUID sessionId, UUID userId) {
@@ -244,14 +244,15 @@ public class ChatService {
         long millis = (System.nanoTime() - start) / 1_000_000;
 
         return tx.execute(status -> {
-            TicketDraft draft = content.map(c -> actions.propose(sessionId, userId, c, millis)).orElse(null);
+            String reply = content.map(c -> "I drafted a ticket for you to confirm: \"" + c.title() + "\".")
+                    .orElse(NO_DRAFT);
+            chats.addMessage(sessionId, "USER", message, askedAt);
+            UUID messageId = chats.addMessage(sessionId, "ASSISTANT", reply, clock.instant());
+            TicketDraft draft = content.map(c -> actions.propose(sessionId, messageId, userId, c, millis))
+                    .orElse(null);
             if (draft == null) {
                 actions.recordNoProposal(userId, millis);
             }
-            String reply = draft == null ? NO_DRAFT
-                    : "I drafted a ticket: \"" + draft.title() + "\". It is not created until you confirm it.";
-            chats.addMessage(sessionId, "USER", message, askedAt);
-            chats.addMessage(sessionId, "ASSISTANT", reply, clock.instant());
             chats.touch(sessionId, message, clock.instant());
             return new AnswerResponse(reply, false, List.of(), draft, null);
         });

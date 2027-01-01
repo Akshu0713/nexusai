@@ -1,6 +1,7 @@
 package com.nexusai.chat;
 
 import com.nexusai.action.TicketDraft;
+import com.nexusai.ticket.TicketPriority;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -29,6 +30,13 @@ public final class ChatDtos {
                                  TicketDraft ticketDraft, String searchedFor) {
     }
 
-    public record MessageResponse(String role, String content, Instant createdAt, List<Citation> citations) {
+    /** status is PENDING, CONFIRMED, CANCELLED or EXPIRED. ticketId is set once a ticket was created. */
+    public record DraftState(UUID actionId, String title, String description, TicketPriority priority,
+                             Instant expiresAt, String status, Long ticketId) {
+    }
+
+    /** draft is the ticket draft proposed with this answer, or null. */
+    public record MessageResponse(String role, String content, Instant createdAt, List<Citation> citations,
+                                  DraftState draft) {
     }
 }

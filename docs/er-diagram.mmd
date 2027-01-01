@@ -12,6 +12,7 @@ erDiagram
     document_chunks |o--o{ message_citations : "chunk_id"
     documents |o--o{ message_citations : "document_id"
     chat_sessions ||--o{ pending_actions : "session_id"
+    chat_messages |o--o{ pending_actions : "message_id"
     users ||--o{ pending_actions : "user_id"
     users ||--o{ support_tickets : "requester_id"
     users |o--o{ support_tickets : "assignee_id"
@@ -98,6 +99,7 @@ erDiagram
     pending_actions {
         uuid id PK
         uuid session_id FK
+        uuid message_id FK
         uuid user_id FK
         varchar action_type
         jsonb payload

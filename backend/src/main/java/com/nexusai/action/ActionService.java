@@ -28,10 +28,11 @@ public class ActionService {
     }
 
     @Transactional
-    public TicketDraft propose(UUID sessionId, UUID userId, CreateTicketRequest content, long durationMs) {
+    public TicketDraft propose(UUID sessionId, UUID messageId, UUID userId, CreateTicketRequest content,
+                               long durationMs) {
         TicketDraft draft = new TicketDraft(UUID.randomUUID(), content.title(), content.description(),
                 content.priority(), clock.instant().plus(LIFETIME));
-        actions.insert(sessionId, userId, draft);
+        actions.insert(sessionId, messageId, userId, draft);
         actions.log(userId, draft.actionId(), draft.title(), "PROPOSED", durationMs, clock.instant());
         return draft;
     }

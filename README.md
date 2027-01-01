@@ -22,6 +22,26 @@ read, and never acts without their approval. NexusAI is an attempt at those thre
 - Ticket status by number, limited to tickets you can see.
 - Admin screen: counts, average search and model time, enabling or disabling users, and all documents.
 
+## Screenshots
+
+Taken from a fresh clone running locally, with a fictional handbook.
+
+**Chat:** answers with sources, a refusal when the documents do not cover the question, and a drafted ticket.
+
+![Chat answering leave questions with sources](docs/screenshots/chat.png)
+
+**Documents**
+
+![Documents screen with the demo handbook indexed](docs/screenshots/documents.png)
+
+**Tickets**
+
+![Ticket list with one open ticket](docs/screenshots/tickets.png)
+
+**Admin**
+
+![Admin overview with counts and timings](docs/screenshots/admin.png)
+
 ## Stack
 
 | Layer | Used |
@@ -206,7 +226,8 @@ and citations, not the quality of answers.
   point" does not work. The rewrite can be wrong; the chat shows what was searched for.
 - A ticket is only offered when the message asks for one ("raise / create / open a ticket").
 - Ticket status needs the number in the message, and fails if the small model does not call the tool.
-- A ticket draft's buttons are lost if you reload or switch chats.
+- A ticket draft's buttons are lost if you reload, switch chats or leave the Chat screen, and the saved message
+  still says it is not created until you confirm it, even after you have.
 - Text PDFs only. Scanned pages are not read.
 - The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.
 - Monitoring is timings and counts in the database, shown on the admin screen. There are no alerts or graphs.

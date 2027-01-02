@@ -129,7 +129,8 @@ the lookup would work without the model.
 
 ## Limits that come from this design
 
-- Losing access to a document hides its citations in old chats, but answers already written from it stay visible.
+- Each answer records the documents it was written from. It is hidden, and kept out of follow-ups, while the
+  reader cannot read all of them. Answers saved before this was recorded are checked by their citations only.
 - Every authenticated request reads the user's row, so that disabling takes effect at once.
 - PDFs are on local disk, so a second server would need shared storage.
 - One worker processes one document at a time.

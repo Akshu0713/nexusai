@@ -80,6 +80,18 @@ class TicketFlowIntegrationTest {
     }
 
     @Test
+    void onlyTheAdminListNamesTheRequester() throws Exception {
+        String owner = employee();
+        long id = createTicket(owner);
+
+        mvc.perform(get("/api/v1/admin/tickets?size=100").header("Authorization", admin()))
+                .andExpect(jsonPath("$.items[?(@.id == %d)].requesterName".formatted(id)).value("T"))
+                .andExpect(jsonPath("$.items[?(@.id == %d)].requesterEmail".formatted(id)).exists());
+        mvc.perform(get("/api/v1/tickets").header("Authorization", owner))
+                .andExpect(jsonPath("$.items[0].requesterEmail").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void onlyAdminsChangeStatus() throws Exception {
         String owner = employee();
         long id = createTicket(owner);

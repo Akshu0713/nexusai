@@ -5,8 +5,13 @@ import com.nexusai.ticket.TicketDtos.CreateTicketRequest;
 import com.nexusai.ticket.TicketDtos.TicketResponse;
 import com.nexusai.ticket.TicketDtos.UpdateTicketStatusRequest;
 import com.nexusai.user.PageResponse;
+import com.nexusai.user.User;
+import com.nexusai.user.UserRepository;
 import java.time.Clock;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -21,7 +26,10 @@ public class TicketService {
     private final TicketRepository tickets;
     private final Clock clock;
 
-    public TicketService(TicketRepository tickets, Clock clock) {
+    private final UserRepository users;
+
+    public TicketService(TicketRepository tickets, UserRepository users, Clock clock) {
+        this.users = users;
         this.tickets = tickets;
         this.clock = clock;
     }
@@ -56,7 +64,14 @@ public class TicketService {
     public PageResponse<TicketResponse> listAll(TicketStatus status, Pageable pageable) {
         checkSort(pageable);
         Page<Ticket> page = status == null ? tickets.findAll(pageable) : tickets.findByStatus(status, pageable);
-        return PageResponse.from(page.map(TicketResponse::from));
+        // One query for the whole page, not one per ticket.
+        Map<UUID, User> requesters = users
+                .findAllById(page.stream().map(Ticket::getRequesterId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        return PageResponse.from(page.map(ticket -> {
+            User user = requesters.get(ticket.getRequesterId());   // always present: users are never deleted
+            return TicketResponse.from(ticket).raisedBy(user.getFullName(), user.getEmail());
+        }));
     }
 
     @Transactional

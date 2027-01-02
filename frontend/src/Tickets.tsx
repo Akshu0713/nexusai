@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { api, type Page, type Priority, type Ticket, type TicketStatus, type User } from './api'
 import { useAction } from './useAction'
 
@@ -24,6 +24,9 @@ export default function Tickets({ user }: { user: User }) {
   const admin = user.role === 'ADMIN'
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [page, setPage] = useState(0)
+  const [pages, setPages] = useState(1)
+  const wanted = useRef(0)
   const [status, setStatus] = useState<TicketStatus | 'ALL'>('ALL')
   const [urgency, setUrgency] = useState<Priority | 'ALL'>('ALL')
   const [search, setSearch] = useState('')
@@ -32,13 +35,15 @@ export default function Tickets({ user }: { user: User }) {
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('MEDIUM')
 
-  const load = useCallback(
-    () => api<Page<Ticket>>(`${admin ? '/admin' : ''}/tickets?size=${PAGE_SIZE}`).then((page) => {
-      setTickets(page.items)
-      setLoaded(true)
-    }),
-    [admin],
-  )
+  const load = useCallback(async () => {
+    wanted.current = page
+    const result = await api<Page<Ticket>>(
+      `${admin ? '/admin' : ''}/tickets?size=${PAGE_SIZE}${page ? `&page=${page}` : ''}`)
+    if (wanted.current !== page) return // the reader has moved to another page since
+    setTickets(result.items)
+    setPages(result.totalPages ?? 1)
+    setLoaded(true)
+  }, [admin, page])
   const { run, busy, error } = useAction(load)
 
   function create(event: FormEvent) {
@@ -125,6 +130,7 @@ export default function Tickets({ user }: { user: User }) {
                   <div className="meta">
                     <span className={`priority ${t.priority.toLowerCase()}`}>{PRIORITY[t.priority]} priority</span>
                     <span>Raised {day(t.createdAt)}</span>
+                    {t.requesterEmail && <span>By {t.requesterName} ({t.requesterEmail})</span>}
                   </div>
                 </div>
                 <div className="side">
@@ -141,8 +147,12 @@ export default function Tickets({ user }: { user: User }) {
             ))}
           </ul>
         )}
-      {tickets.length === PAGE_SIZE && (
-        <p className="hint">Showing the newest {PAGE_SIZE} tickets. Search and counts cover only these.</p>
+      {pages > 1 && (
+        <nav className="row" aria-label="Ticket pages">
+          <button className="small" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button>
+          <span className="hint">Page {page + 1} of {pages}. Search and counts cover this page only.</span>
+          <button className="small" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Older</button>
+        </nav>
       )}
     </main>
   )

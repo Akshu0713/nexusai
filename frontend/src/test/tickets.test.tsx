@@ -109,3 +109,19 @@ test('a new ticket is sent from the form', async () => {
   expect(api.sent('POST', '/tickets')[0].body).toEqual({ title: 'Wifi', description: 'No signal', priority: 'MEDIUM' })
   expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
 })
+
+test('older tickets are on the next page, and an admin sees who raised each one', async () => {
+  const api = server({
+    'GET /admin/tickets?size=50': { items: [ticket({ requesterName: 'Emma', requesterEmail: 'emma@example.com' })], totalPages: 2 },
+    'GET /admin/tickets?size=50&page=1': { items: [ticket({ id: 1, title: 'Old laptop' })], totalPages: 2 },
+  })
+  render(<Tickets user={admin} />)
+  expect(await screen.findByText('By Emma (emma@example.com)')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Newer' })).toBeDisabled()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Older' }))
+
+  expect(await screen.findByText('Old laptop')).toBeInTheDocument()
+  expect(screen.queryByText('VPN down')).not.toBeInTheDocument()
+  expect(api.sent('GET', '/admin/tickets?size=50&page=1')).toHaveLength(1)
+})

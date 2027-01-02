@@ -1,6 +1,6 @@
 # NexusAI database design
 
-PostgreSQL 16 with pgvector. Flyway owns the schema (`backend/src/main/resources/db/migration`, V1 to V6) and
+PostgreSQL 16 with pgvector. Flyway owns the schema (`backend/src/main/resources/db/migration`, V1 to V7) and
 Hibernate only validates against it. The diagram is also in [er-diagram.mmd](er-diagram.mmd).
 
 ```mermaid
@@ -92,6 +92,7 @@ erDiagram
         uuid session_id FK
         varchar role
         text content
+        uuid_array source_documents
         timestamptz created_at
     }
     message_citations {
@@ -220,7 +221,7 @@ Ticket status changes use the `version` column, so a change based on a stale cop
 ## What deleting does
 
 - **A document:** removes its jobs, passages and permissions. Citation rows stay with their links emptied, and are no
-  longer shown. The stored snippet and the answer text remain in the database.
+  longer shown. Answers written from it are hidden. Their text and snippets remain in the database.
 - **Sharing history:** kept. It has no foreign key to the document and stores the title at the time of the change.
 - **A chat:** removes its messages, citations and drafts. Tickets and logs stay, with their links emptied.
 - **A user:** not supported. Accounts are disabled instead.

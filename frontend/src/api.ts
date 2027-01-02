@@ -4,7 +4,7 @@ export type Doc = {
   status: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
   category: 'HR' | 'IT' | 'FINANCE' | 'GENERAL'; sizeBytes: number; createdAt: string
 }
-export type Page<T> = { items: T[] }
+export type Page<T> = { items: T[]; totalPages?: number }
 export type ChatSession = { id: string; title: string }
 export type Citation = { number: number; documentId: string; title: string; pageNumber: number; snippet: string }
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH'
@@ -19,6 +19,8 @@ export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
 export type Ticket = {
   id: number; title: string; description: string; status: TicketStatus; priority: Priority
   version: number; createdAt: string
+  /** Only in the administrators' list. */
+  requesterName?: string | null; requesterEmail?: string | null
 }
 export type AccessChange = {
   id: number; at: string; document: string; changedBy: string

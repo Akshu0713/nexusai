@@ -9,15 +9,43 @@ import com.nexusai.ticket.TicketPriority;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class ChatRepository {
+
+    static final String HIDDEN_ANSWER =
+            "This answer is hidden because you no longer have access to a document it was based on.";
+
+    /**
+     * True when message m was written from a document the user can no longer read, or that was deleted.
+     * Older answers have no source list, so their citations are checked as well. Takes the user ID four times.
+     */
+    private static final String HIDDEN = """
+            (exists (select 1 from unnest(m.source_documents) as s(document_id)
+                     where not exists (select 1 from documents d where d.id = s.document_id and
+            """ + SearchRepository.READABLE + """
+            ))
+             or exists (select 1 from message_citations c
+                        where c.message_id = m.id
+                          and not exists (select 1 from documents d where d.id = c.document_id and
+            """ + SearchRepository.READABLE + """
+            )))
+            """;
+
+    /** An earlier answer that may be shown to the model again, with the documents it came from. */
+    record EarlierAnswer(String content, List<UUID> documents) {
+    }
 
     private final JdbcTemplate jdbc;
 
@@ -58,6 +86,34 @@ public class ChatRepository {
         return id;
     }
 
+    /** An answer written by the model, remembering which documents it had in front of it. */
+    UUID addAnswer(UUID sessionId, String content, Collection<UUID> documents, Instant at) {
+        UUID id = addMessage(sessionId, "ASSISTANT", content, at);
+        jdbc.update("update chat_messages set source_documents = string_to_array(?, ',')::uuid[] where id = ?",
+                documents.stream().map(UUID::toString).collect(Collectors.joining(",")), id);
+        return id;
+    }
+
+    /**
+     * The last reply, if it came from documents and the user can still read every one of them.
+     * An older answer is never used instead: "the second point" means the latest reply.
+     */
+    Optional<EarlierAnswer> lastReadableAnswer(UUID sessionId, UUID userId) {
+        String sql = """
+                select m.content, array_to_string(m.source_documents, ',') as documents,
+                       coalesce(cardinality(m.source_documents), 0) > 0 and not
+                """ + HIDDEN + """
+                as usable
+                from chat_messages m
+                where m.session_id = ? and m.role = 'ASSISTANT'
+                order by m.created_at desc limit 1
+                """;
+        return jdbc.query(sql, (rs, n) -> !rs.getBoolean("usable") ? null
+                        : new EarlierAnswer(rs.getString("content"),
+                        Arrays.stream(rs.getString("documents").split(",")).map(UUID::fromString).toList()),
+                userId, userId, userId, userId, sessionId).stream().filter(Objects::nonNull).findFirst();
+    }
+
     public void addCitation(UUID messageId, UUID chunkId, Citation c) {
         // Selecting from document_chunks keeps the insert safe if the document was deleted meanwhile.
         jdbc.update("""
@@ -77,7 +133,7 @@ public class ChatRepository {
                 """, Timestamp.from(now), title, sessionId);
     }
 
-    /** The user's own messages, newest first. Answers are deliberately not returned. */
+    /** The user's own messages, newest first. */
     public List<String> recentQuestions(UUID sessionId, int limit) {
         return jdbc.queryForList("""
                 select content from chat_messages
@@ -85,7 +141,7 @@ public class ChatRepository {
                 """, String.class, sessionId, limit);
     }
 
-    /** Citations are re-checked on every read: losing access to a document also hides its snippets. */
+    /** Access is re-checked on every read: losing it hides the answer and its snippets. */
     public List<MessageResponse> history(UUID sessionId, UUID userId, Instant now) {
         Map<UUID, DraftState> drafts = new HashMap<>();
         jdbc.query("""
@@ -114,12 +170,19 @@ public class ChatRepository {
                     .add(new Citation(rs.getInt("number"), rs.getObject("document_id", UUID.class),
                             rs.getString("title"), rs.getInt("page_number"), rs.getString("snippet")));
         }, sessionId, userId, userId);
-        return jdbc.query("""
-                select id, role, content, created_at from chat_messages
-                where session_id = ? order by created_at
-                """, (rs, n) -> new MessageResponse(rs.getString("role"), rs.getString("content"),
-                rs.getTimestamp("created_at").toInstant(),
-                citations.getOrDefault(rs.getObject("id", UUID.class), List.of()),
-                drafts.get(rs.getObject("id", UUID.class))), sessionId);
+        String messages = """
+                select m.id, m.role, m.content, m.created_at, m.role = 'ASSISTANT' and
+                """ + HIDDEN + """
+                as hidden
+                from chat_messages m
+                where m.session_id = ? order by m.created_at
+                """;
+        return jdbc.query(messages, (rs, n) -> {
+            UUID id = rs.getObject("id", UUID.class);
+            boolean hidden = rs.getBoolean("hidden");
+            return new MessageResponse(rs.getString("role"), hidden ? HIDDEN_ANSWER : rs.getString("content"),
+                    rs.getTimestamp("created_at").toInstant(),
+                    hidden ? List.of() : citations.getOrDefault(id, List.of()), drafts.get(id));
+        }, userId, userId, userId, userId, sessionId);
     }
 }

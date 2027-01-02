@@ -17,7 +17,7 @@ read, and never acts without their approval. NexusAI is an attempt at those thre
 - PDF upload. Documents are private by default. Owners and admins can share them; admins can publish to everyone.
 - Answers from passages you are allowed to read, with file name and page. If no passage is relevant, you get a
   fixed refusal instead of a written answer.
-- Follow-up questions, rewritten using your earlier questions.
+- Follow-up questions, rewritten using your earlier questions and the last answer.
 - "Raise a ticket" drafts a title and priority. No ticket exists until you confirm.
 - Ticket status by number, limited to tickets you can see.
 - Admin screen: counts, average search and model time, enabling or disabling users, sharing history, and all documents.
@@ -224,8 +224,8 @@ and citations, not the quality of answers.
 
 - A 3B model can give a wrong answer, even with a source next to it. Check the page.
 - Sources are matched by the model's citation or by shared words. That is a pointer, not proof.
-- Follow-ups are rewritten from your last three questions only, not from earlier answers, so "explain the second
-  point" does not work. The rewrite can be wrong; the chat shows what was searched for.
+- Follow-ups are rewritten from your last three questions and the last answer. A small model can rewrite them
+  wrongly; the chat shows what was searched for.
 - A ticket is only offered when the message asks for one ("raise / create / open a ticket").
 - Ticket status needs the number in the message, and fails if the small model does not call the tool.
 - A ticket draft can be confirmed for 15 minutes. It comes back when you reopen its chat; drafts made before
@@ -233,7 +233,7 @@ and citations, not the quality of answers.
 - Text PDFs only. Scanned pages are not read.
 - The relevance cut-off (`CHAT_MIN_SCORE`, 0.6) was set from a few questions on one document.
 - Monitoring is timings and counts in the database, shown on the admin screen. There are no alerts or graphs.
-- The ticket list does not show who raised a ticket, and lists stop at 50 or 100 rows.
+- Ticket search and status filters cover only the page you are on. Other lists stop at 50 or 100 rows.
 - Sign-in is limited to 5 attempts per 15 minutes for each email and address. Behind a proxy every user shares one address, so someone could lock another user's email out.
 - Registration is off by default, and there is no admin screen for creating accounts yet. To add users, set
   `REGISTRATION_ENABLED=true`, let them register, then turn it off again.
@@ -242,6 +242,7 @@ and citations, not the quality of answers.
 - A document shared with you is used to answer your questions. Text in it can mislead an answer, though it cannot
   start an action.
 - When registration is on, it reveals whether an email is already registered.
-- Losing access to a document hides its citations in old chats, but answers written from it stay visible.
+- An old answer is hidden while you cannot read every document it was written from, including after a document
+  is deleted. The text stays in the database. Answers saved before this feature are checked by their citations only.
 - Vector search applies permissions after the index finds candidates. With many documents, someone who may read
   only a few could get fewer results than exist, or none. Not tested at scale.

@@ -33,6 +33,13 @@ class SourcesTest {
     }
 
     @Test
+    void aCitationThatPointsNowhereIsRemoved() {
+        assertThat(Sources.withoutDeadMarkers("It is a key [1]. See also [9] and [0].", 2))
+                .isEqualTo("It is a key [1]. See also and.");
+        assertThat(Sources.withoutDeadMarkers("[7] Read items[10] first [2]", 2)).isEqualTo(" Read items[10] first [2]");
+    }
+
+    @Test
     void aShortPassageIsQuotedWhole() {
         assertThat(Sources.snippet(PASSAGES.get(1), "key")).isEqualTo(PASSAGES.get(1));
     }

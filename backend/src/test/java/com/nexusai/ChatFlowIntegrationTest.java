@@ -234,7 +234,7 @@ class ChatFlowIntegrationTest {
 
         history(user, session).andExpect(jsonPath("$[2].content").value("what about it"));
         assertThat(REWRITES.getLast()).contains("- parking permits renew")
-                .doesNotContain("Original receipts are needed");
+                .contains("Previous answer:\nOriginal receipts are needed");
     }
 
     @Test
@@ -281,6 +281,8 @@ class ChatFlowIntegrationTest {
         ask(colleague.token(), session, "what about it")
                 .andExpect(jsonPath("$.grounded").value(false))
                 .andExpect(jsonPath("$.citations").isEmpty());
+        // The old answer was written from that document, so the model does not see it again.
+        assertThat(REWRITES.getLast()).doesNotContain("Original receipts are needed");
     }
 
     @Test
@@ -311,6 +313,51 @@ class ChatFlowIntegrationTest {
                 .content("{\"visibility\":\"PRIVATE\"}")).andExpect(status().isOk());
 
         history(colleague.token(), session).andExpect(jsonPath("$[1].citations").isEmpty());
+    }
+
+    private void share(String owner, String document, String email) throws Exception {
+        String body = email == null ? "{\"visibility\":\"PRIVATE\"}"
+                : "{\"visibility\":\"SHARED\",\"userEmails\":[\"%s\"]}".formatted(email);
+        mvc.perform(put("/api/v1/documents/" + document + "/permissions").header("Authorization", owner)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+    }
+
+    @Test
+    void anOldAnswerIsHiddenWhileAccessIsRemovedAndReturnsWithIt() throws Exception {
+        String owner = employee().token();
+        Account colleague = employee();
+        String document = indexed(owner, "Parking permits renew every January");
+        share(owner, document, colleague.email());
+        String session = session(colleague.token());
+        ask(colleague.token(), session, "parking permits renew");
+
+        share(owner, document, null);
+        history(colleague.token(), session)
+                .andExpect(jsonPath("$[0].content").value("parking permits renew"))
+                .andExpect(jsonPath("$[1].content").value(startsWith("This answer is hidden")))
+                .andExpect(jsonPath("$[1].citations").isEmpty());
+
+        share(owner, document, colleague.email());
+        history(colleague.token(), session)
+                .andExpect(jsonPath("$[1].content").value("Original receipts are needed [1]."));
+    }
+
+    @Test
+    void anAnswerBuiltOnAnEarlierOneIsHiddenWithIt() throws Exception {
+        String owner = employee().token();
+        Account colleague = employee();
+        String shared = indexed(owner, "Travel claims need original receipts");
+        share(owner, shared, colleague.email());
+        indexed(colleague.token(), "Parking permits renew every January");
+        String session = session(colleague.token());
+        ask(colleague.token(), session, "travel claims receipts");
+        // The fake rewrite turns this into a parking question, answered from the colleague's own file.
+        ask(colleague.token(), session, "what about it").andExpect(jsonPath("$.grounded").value(true));
+
+        share(owner, shared, null);
+
+        history(colleague.token(), session)
+                .andExpect(jsonPath("$[3].content").value(startsWith("This answer is hidden")));
     }
 
     @Test

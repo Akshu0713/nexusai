@@ -16,8 +16,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -29,7 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Answers one question from the documents the caller may read. A follow-up is first rewritten
- * using the user's own earlier questions. Permissions are applied again on every search.
+ * using the user's earlier questions and the last answer, if its documents are still readable.
+ * Permissions are applied again on every search.
  */
 @Service
 public class ChatService {
@@ -140,7 +143,8 @@ public class ChatService {
         }
 
         // What is searched and answered. The message is still stored exactly as typed.
-        String standalone = standalone(sessionId, question);
+        Rewrite rewrite = standalone(sessionId, userId, question);
+        String standalone = rewrite.question();
         long start = System.nanoTime();
         List<Passage> passages = callModel(() ->
                 search.search(userId, embedder.embedQuery(standalone), embedding.model(), TOP).stream()
@@ -148,7 +152,9 @@ public class ChatService {
                         .toList());
         long retrieved = System.nanoTime();
         String reply = passages.isEmpty() ? NO_ANSWER
-                : requireWords(callModel(() -> model.answer(INSTRUCTIONS, prompt(standalone, passages))).strip());
+                : requireWords(Sources.withoutDeadMarkers(
+                        callModel(() -> model.answer(INSTRUCTIONS, prompt(standalone, passages))),
+                        passages.size()).strip());
         long retrievalMillis = (retrieved - start) / 1_000_000;
         Long modelMillis = passages.isEmpty() ? null : (System.nanoTime() - retrieved) / 1_000_000;
         // The model sometimes adds a citation or other text to the refusal. Show the refusal alone.
@@ -161,9 +167,17 @@ public class ChatService {
                 : Sources.numbers(answer, passages.stream().map(Passage::content).toList());
         List<Citation> citations = used.stream().map(n -> citation(n, passages.get(n - 1), answer)).toList();
 
+        // Fixed replies contain nothing from a document. A real answer depends on every passage sent,
+        // and on the documents behind an earlier answer that shaped the question.
+        Set<UUID> sources = new LinkedHashSet<>();
+        if (grounded) {
+            passages.forEach(p -> sources.add(p.documentId()));
+            sources.addAll(rewrite.documents());
+        }
+
         tx.executeWithoutResult(status -> {
             chats.addMessage(sessionId, "USER", question, askedAt);
-            UUID messageId = chats.addMessage(sessionId, "ASSISTANT", answer, clock.instant());
+            UUID messageId = chats.addAnswer(sessionId, answer, sources, clock.instant());
             for (Citation c : citations) {
                 chats.addCitation(messageId, passages.get(c.number() - 1).chunkId(), c);
             }
@@ -210,9 +224,14 @@ public class ChatService {
         return new AnswerResponse(answer, false, List.of(), null, null);
     }
 
-    private String standalone(UUID sessionId, String question) {
+    /** documents is empty unless an earlier answer helped to rewrite the question. */
+    private record Rewrite(String question, List<UUID> documents) {
+    }
+
+    private Rewrite standalone(UUID sessionId, UUID userId, String question) {
+        Rewrite unchanged = new Rewrite(question, List.of());
         if (!FollowUp.needsContext(question)) {
-            return question;
+            return unchanged;
         }
         List<String> earlier = new ArrayList<>(chats.recentQuestions(sessionId, 10).stream()
                 .filter(past -> !SMALL_TALK.matcher(past).matches() && !TICKET_REQUEST.matcher(past).find()
@@ -220,11 +239,15 @@ public class ChatService {
                 .limit(FollowUp.HISTORY)
                 .toList());
         if (earlier.isEmpty()) {
-            return question;
+            return unchanged;
         }
         Collections.reverse(earlier);
-        String reply = callModel(() -> model.answer(FollowUp.INSTRUCTIONS, FollowUp.prompt(earlier, question)));
-        return FollowUp.clean(reply, question);
+        var previous = chats.lastReadableAnswer(sessionId, userId);
+        String prompt = FollowUp.prompt(earlier,
+                previous.map(ChatRepository.EarlierAnswer::content).orElse(null), question);
+        String rewritten = FollowUp.clean(callModel(() -> model.answer(FollowUp.INSTRUCTIONS, prompt)), question);
+        return rewritten.equals(question) ? unchanged
+                : new Rewrite(rewritten, previous.map(ChatRepository.EarlierAnswer::documents).orElse(List.of()));
     }
 
     /** Fixed text: no search and no model, so nothing can be made up. */

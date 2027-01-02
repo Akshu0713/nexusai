@@ -3,6 +3,7 @@ package com.nexusai.chat;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -14,6 +15,7 @@ import java.util.stream.IntStream;
 final class Sources {
 
     private static final Pattern MARKER = Pattern.compile("\\[(\\d{1,2})]");
+    private static final Pattern SPACED_MARKER = Pattern.compile("(?:\\s+|^)\\[(\\d{1,2})]");
     private static final int SNIPPET = 300;
 
     private Sources() {
@@ -41,6 +43,17 @@ final class Sources {
             }
         }
         return List.of(best + 1);
+    }
+
+    /**
+     * Removes citations such as [9] when only four passages were sent: they point nowhere.
+     * Only a marker after a space is a citation, so code like items[10] is left alone.
+     */
+    static String withoutDeadMarkers(String answer, int passages) {
+        return SPACED_MARKER.matcher(answer).replaceAll(m -> {
+            int number = Integer.parseInt(m.group(1));
+            return number >= 1 && number <= passages ? Matcher.quoteReplacement(m.group()) : "";
+        });
     }
 
     /** Up to 300 characters, starting at the line that best matches the answer, cut between words. */

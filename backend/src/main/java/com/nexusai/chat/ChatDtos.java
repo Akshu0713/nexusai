@@ -35,8 +35,11 @@ public final class ChatDtos {
                              Instant expiresAt, String status, Long ticketId) {
     }
 
-    /** draft is the ticket draft proposed with this answer, or null. */
+    /**
+     * draft is the ticket draft proposed with this answer, or null.
+     * hidden means content is a notice in place of an answer the caller may no longer read.
+     */
     public record MessageResponse(String role, String content, Instant createdAt, List<Citation> citations,
-                                  DraftState draft) {
+                                  DraftState draft, boolean hidden) {
     }
 }

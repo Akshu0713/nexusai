@@ -164,7 +164,7 @@ export default function Chat() {
                   </div>
                 )}
                 {m.draft && <DraftCard draft={m.draft} />}
-                {m.role === 'ASSISTANT' && <div className="actions"><CopyButton label="Copy answer" text={m.content} /></div>}
+                {m.role === 'ASSISTANT' && !m.hidden && <div className="actions"><CopyButton label="Copy answer" text={m.content} /></div>}
               </article>
             ))}
             {busy && <p className="thinking" role="status">Thinking… the first answer can be slow while the model loads.</p>}

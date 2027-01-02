@@ -13,7 +13,7 @@ export type TicketDraft = {
   /** Only present on drafts restored from chat history. */
   status?: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED'; ticketId?: number | null
 }
-export type Message = { role: 'USER' | 'ASSISTANT'; content: string; citations: Citation[]; draft?: TicketDraft; searchedFor?: string }
+export type Message = { role: 'USER' | 'ASSISTANT'; content: string; citations: Citation[]; draft?: TicketDraft; searchedFor?: string; hidden?: boolean }
 export type Answer = { answer: string; citations: Citation[]; ticketDraft: TicketDraft | null; searchedFor: string | null }
 export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
 export type Ticket = {

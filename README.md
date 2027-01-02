@@ -220,6 +220,25 @@ npm test
 Integration tests use a real PostgreSQL with pgvector and **fake models**. They check permissions, confirmation
 and citations, not the quality of answers.
 
+## Measuring answer quality
+
+`scripts/eval/rag-eval.mjs` asks a fixed set of questions of a running NexusAI with the real local models. It
+uploads small documents about an invented company, then checks which page was retrieved, what was answered and
+cited, whether unanswerable questions are refused, and whether a restricted document stays out. It writes
+`scripts/eval/results.md` and deletes its own documents and chats afterwards.
+
+It needs Node 20+, the app running, and an employee account that cannot read any other document (set documents
+shared with it back to private first). The admin variables are optional and add the restricted-document check.
+
+```powershell
+$env:EVAL_EMAIL="employee@example.com";  $env:EVAL_PASSWORD="..."
+$env:ADMIN_EMAIL="admin@example.com";    $env:ADMIN_PASSWORD="..."
+node scripts\eval\rag-eval.mjs
+```
+
+The set is small and written by hand, and passes are judged by expected words. Treat it as a regression check,
+not as an accuracy figure.
+
 ## Known limits
 
 - A 3B model can give a wrong answer, even with a source next to it. Check the page.

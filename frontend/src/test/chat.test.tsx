@@ -119,3 +119,18 @@ test('a draft already used elsewhere removes the form and says so', async () => 
   expect(await screen.findByText('This draft was already used')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
 })
+
+test('a hidden answer offers nothing to copy', async () => {
+  server({
+    'GET /chat/sessions': [{ id: 's1', title: 'Old chat' }],
+    'GET /chat/sessions/s1/messages': [
+      { role: 'ASSISTANT', content: 'This answer is hidden.', citations: [], hidden: true },
+    ],
+  })
+  render(<Chat />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Old chat' }))
+
+  expect(await screen.findByText('This answer is hidden.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
+})

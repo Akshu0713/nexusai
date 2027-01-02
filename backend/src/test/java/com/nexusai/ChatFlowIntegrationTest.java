@@ -335,6 +335,7 @@ class ChatFlowIntegrationTest {
         history(colleague.token(), session)
                 .andExpect(jsonPath("$[0].content").value("parking permits renew"))
                 .andExpect(jsonPath("$[1].content").value(startsWith("This answer is hidden")))
+                .andExpect(jsonPath("$[1].hidden").value(true))
                 .andExpect(jsonPath("$[1].citations").isEmpty());
 
         share(owner, document, colleague.email());

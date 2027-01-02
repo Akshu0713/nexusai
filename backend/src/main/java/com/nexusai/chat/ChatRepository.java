@@ -182,7 +182,7 @@ public class ChatRepository {
             boolean hidden = rs.getBoolean("hidden");
             return new MessageResponse(rs.getString("role"), hidden ? HIDDEN_ANSWER : rs.getString("content"),
                     rs.getTimestamp("created_at").toInstant(),
-                    hidden ? List.of() : citations.getOrDefault(id, List.of()), drafts.get(id));
+                    hidden ? List.of() : citations.getOrDefault(id, List.of()), drafts.get(id), hidden);
         }, userId, userId, userId, userId, sessionId);
     }
 }
